@@ -1,10 +1,12 @@
-import React, { useEffect, useMemo, useState } from "react";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { BookOpen, ChevronDown, Eye, FileText, LoaderCircle, Search, Share2, X } from "lucide-react";
 import PageHeader from "../../components/PageHeader.jsx";
-import { fetchEbookCategories, fetchEbookMaterials, fetchEbookSubcategories } from "../../services/backendService.js";
+import { createRazorpayOrder, fetchEbookCategories, fetchEbookMaterials, fetchEbookSubcategories, fetchStudentPayments, verifyRazorpayPayment } from "../../services/backendService.js";
 import { API_BASE_URL } from "../../utils/api.js";
+import { payWithRazorpay } from "../../utils/razorpay.js";
 import { useAuth } from "../../context/AuthContext.jsx";
-import { hasPaidStudentFees } from "../../utils/testSeriesAccess.js";
+import { hasPaidStudentFees, isSuccessfulPayment } from "../../utils/testSeriesAccess.js";
 
 function mediaUrl(value) {
   if (!value) return "";
@@ -45,6 +47,12 @@ function normaliseMaterial(item) {
   };
 }
 
+function getEbookIdFromPayment(payment) {
+  const metadata = payment?.metadata ?? payment?.paymentMetadata ?? payment?.notes ?? {};
+  return payment?.ebookId ?? payment?.ebook_id ?? payment?.materialId ?? payment?.material_id ??
+    metadata?.ebookId ?? metadata?.ebook_id ?? metadata?.materialId ?? metadata?.material_id;
+}
+
 function Cover({ material }) {
   const [failed, setFailed] = useState(false);
   if (!material.thumbnail || failed) {
@@ -59,6 +67,7 @@ function Cover({ material }) {
 
 export default function Ebook() {
   const { user } = useAuth();
+  const navigate = useNavigate();
   const [materials, setMaterials] = useState([]);
   const [categories, setCategories] = useState([]);
   const [subcategories, setSubcategories] = useState([]);
@@ -69,6 +78,16 @@ export default function Ebook() {
   const [category, setCategory] = useState("All");
   const [subcategory, setSubcategory] = useState("All");
   const [details, setDetails] = useState(null);
+  const [purchasedEbookIds, setPurchasedEbookIds] = useState(() => new Set());
+  const [processingEbookId, setProcessingEbookId] = useState(null);
+  const [purchaseError, setPurchaseError] = useState("");
+  const [purchaseSuccess, setPurchaseSuccess] = useState("");
+  const purchaseInFlightRef = useRef(false);
+
+  const studentId = user?.id ?? user?.studentId ?? user?.student?.id ?? user?.userId;
+  const authToken = sessionStorage.getItem("ssp_token") || localStorage.getItem("ssp_token");
+  const isDemoUser = String(user?.id ?? user?.studentId ?? user?.student?.id ?? "") === "demo-student";
+  const isAuthenticatedStudent = Boolean(user && String(user.role || "").toLowerCase() === "student" && studentId && authToken && !isDemoUser);
 
   useEffect(() => {
     Promise.all([fetchEbookMaterials(), fetchEbookCategories(), fetchEbookSubcategories()])
@@ -83,6 +102,21 @@ export default function Ebook() {
       })
       .finally(() => setLoading(false));
   }, []);
+
+  useEffect(() => {
+    if (!isAuthenticatedStudent) return undefined;
+    let active = true;
+    fetchStudentPayments(studentId).then((payments) => {
+      if (!active) return;
+      const purchasedIds = payments
+        .filter(isSuccessfulPayment)
+        .map(getEbookIdFromPayment)
+        .filter((id) => id !== undefined && id !== null)
+        .map(String);
+      setPurchasedEbookIds(new Set(purchasedIds));
+    });
+    return () => { active = false; };
+  }, [isAuthenticatedStudent, studentId]);
 
   const types = useMemo(() => ["All", ...new Set(materials.map((item) => item.materialType).filter(Boolean))], [materials]);
   const categoryOptions = useMemo(() => {
@@ -109,6 +143,91 @@ export default function Ebook() {
     setSubcategory("All");
   }
 
+  async function handleEbookPurchase(material) {
+    if (purchaseInFlightRef.current) return;
+    if (!isAuthenticatedStudent) {
+      navigate("/login", { state: { next: window.location.pathname } });
+      return;
+    }
+
+    const amount = Number(material.price);
+    const contact = String(user?.mobile ?? user?.mobileNo ?? user?.phone ?? "").replace(/\D/g, "").slice(-10);
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setPurchaseError("This ebook does not have a valid purchase price.");
+      return;
+    }
+    if (contact.length !== 10) {
+      setPurchaseError("Add a valid 10-digit mobile number to your student profile before purchasing.");
+      return;
+    }
+
+    purchaseInFlightRef.current = true;
+    setProcessingEbookId(material.id);
+    setPurchaseError("");
+    setPurchaseSuccess("");
+
+    const metadata = {
+      studentId,
+      ebookId: material.id,
+      ebookTitle: material.title,
+      paymentType: "EBOOK_PURCHASE",
+      purpose: "EBOOK_PURCHASE",
+      amount,
+    };
+
+    const finishPurchase = () => {
+      purchaseInFlightRef.current = false;
+      setProcessingEbookId(null);
+    };
+
+    try {
+      const order = await createRazorpayOrder(amount, contact, metadata);
+      if (!order?.id || !String(order.id).startsWith("order_")) {
+        throw new Error("Invalid Razorpay order received from the server.");
+      }
+
+      await payWithRazorpay({
+        amount,
+        amountInPaise: Number(order.amount),
+        currency: order.currency || "INR",
+        name: user?.studentName || user?.name,
+        email: user?.email,
+        contact,
+        orderId: order.id,
+        description: material.title,
+        onSuccess: async ({ paymentId, orderId, signature }) => {
+          try {
+            const verification = await verifyRazorpayPayment({
+              orderId: orderId || order.id,
+              paymentId,
+              signature,
+              ...metadata,
+            });
+            const verified = verification === "Payment Successful" ||
+              verification?.success === true ||
+              verification?.verified === true ||
+              verification?.message === "Payment verified";
+            if (!verified) throw new Error("Payment verification failed.");
+
+            setPurchasedEbookIds((current) => new Set([...current, String(material.id)]));
+            setPurchaseSuccess(`Payment verified. ${material.title} is now available.`);
+          } catch (verificationError) {
+            setPurchaseError(verificationError?.response?.data?.message || verificationError?.message || "Payment verification failed. Please contact support before trying again.");
+          } finally {
+            finishPurchase();
+          }
+        },
+        onFailure: (message) => {
+          setPurchaseError(message || "Payment was not completed. Please try again.");
+          finishPurchase();
+        },
+      });
+    } catch (orderError) {
+      setPurchaseError(orderError?.response?.data?.message || orderError?.message || "Unable to start payment. Please try again.");
+      finishPurchase();
+    }
+  }
+
   return (
     <div className="min-h-screen bg-[#fffaf4]">
       <PageHeader title="Ebooks" crumb="Maha Talent" />
@@ -132,20 +251,22 @@ export default function Ebook() {
       </section>
 
       <main className="container-app py-8 md:py-10">
+        {purchaseError && <p role="alert" className="mb-5 rounded-lg border border-red-200 bg-red-50 px-4 py-3 text-sm font-semibold text-red-700">{purchaseError}</p>}
+        {purchaseSuccess && <p role="status" className="mb-5 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-semibold text-green-700">{purchaseSuccess}</p>}
         {loading && <div className="flex justify-center gap-2 py-20 text-muted"><LoaderCircle className="animate-spin" /> Loading ebooks...</div>}
         {!loading && error && <div className="py-20 text-center text-red-600">{error}</div>}
         {!loading && !error && filteredMaterials.length === 0 && <div className="py-20 text-center text-muted">No ebooks found. <button type="button" onClick={resetFilters} className="font-semibold text-[#e86516] underline">Clear filters</button></div>}
         {!loading && !error && filteredMaterials.length > 0 && <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filteredMaterials.map((material) => {
           const isFree = material.status === "free" || material.price <= 0;
-          const hasAccess = isFree || hasPaidStudentFees(user);
+          const hasAccess = isFree || (isAuthenticatedStudent && (hasPaidStudentFees(user) || purchasedEbookIds.has(String(material.id))));
           const demoUrl = mediaUrl(material.demoPdf);
-          const viewUrl = mediaUrl(hasAccess ? material.pdfFile : material.downloadButton ? material.pdfFile : "");
+          const viewUrl = mediaUrl(hasAccess ? material.pdfFile : "");
           return <article key={material.id} className="group flex min-w-0 flex-col overflow-hidden rounded-[20px] border border-[#f3d1ae] bg-white shadow-[0_12px_28px_rgba(23,59,95,0.09)] transition duration-300 hover:-translate-y-1.5 hover:border-[#ed8b45] hover:shadow-[0_18px_36px_rgba(232,101,22,0.18)]">
             <div className="relative aspect-[1.42] overflow-hidden bg-[#fff0df]"><Cover material={material} />{isFree && <span className="absolute left-3 top-3 rounded-full bg-[#16a34a] px-2.5 py-1 text-[10px] font-bold uppercase text-white shadow-sm">Free</span>}</div>
             <div className="flex flex-1 flex-col bg-[linear-gradient(180deg,#fffaf4_0%,#fff_100%)] p-4">
               <div className="flex items-start justify-between gap-2"><h2 className="line-clamp-2 text-base font-black leading-5 text-[#d9570b]">{material.title}</h2><button type="button" onClick={() => navigator.share?.({ title: material.title, url: window.location.href })} className="shrink-0 text-slate-500 hover:text-[#e86516]" title="Share ebook" aria-label={`Share ${material.title}`}><Share2 size={17} /></button></div>
               <div className="mt-2 flex flex-wrap gap-1.5 text-[10px] font-semibold uppercase tracking-wide text-[#a65a2b]"><span>{material.materialType}</span>{material.subcategoryName && <><span>•</span><span>{material.subcategoryName}</span></>}</div>
-              <div className="mt-auto pt-4"><div className="mb-3 flex items-center gap-2 text-xs"><span className="text-slate-500 line-through">{material.mrp > 0 ? `₹${material.mrp}` : ""}</span><span className="font-bold text-[#e86516]">{isFree ? "FREE" : `₹${material.price}`}</span></div><div className="grid grid-cols-3 gap-1.5"><a href={demoUrl || undefined} target="_blank" rel="noreferrer" className={`rounded-md border px-1 py-2 text-center text-[11px] font-semibold ${demoUrl ? "border-[#f2b77e] bg-white text-[#d9570b] hover:bg-[#fff0df]" : "pointer-events-none border-slate-200 bg-slate-100 text-slate-400"}`}><Eye size={13} className="mr-0.5 inline" />Demo</a><button type="button" onClick={() => setDetails(material)} className="rounded-md border border-[#f2b77e] bg-white px-1 py-2 text-[11px] font-semibold text-[#d9570b] hover:bg-[#fff0df]"><FileText size={13} className="mr-0.5 inline" />Details</button><a href={viewUrl || undefined} target="_blank" rel="noreferrer" className={`rounded-md px-1 py-2 text-center text-[11px] font-semibold ${viewUrl ? "bg-[#e86516] text-white hover:bg-[#c84c0b]" : "pointer-events-none bg-slate-200 text-slate-400"}`}>{hasAccess ? "View" : "Buy"}</a></div></div>
+              <div className="mt-auto pt-4"><div className="mb-3 flex items-center gap-2 text-xs"><span className="text-slate-500 line-through">{material.mrp > 0 ? `₹${material.mrp}` : ""}</span><span className="font-bold text-[#e86516]">{isFree ? "FREE" : `₹${material.price}`}</span></div><div className="grid grid-cols-3 gap-1.5"><a href={demoUrl || undefined} target="_blank" rel="noreferrer" className={`rounded-md border px-1 py-2 text-center text-[11px] font-semibold ${demoUrl ? "border-[#f2b77e] bg-white text-[#d9570b] hover:bg-[#fff0df]" : "pointer-events-none border-slate-200 bg-slate-100 text-slate-400"}`}><Eye size={13} className="mr-0.5 inline" />Demo</a><button type="button" onClick={() => setDetails(material)} className="rounded-md border border-[#f2b77e] bg-white px-1 py-2 text-[11px] font-semibold text-[#d9570b] hover:bg-[#fff0df]"><FileText size={13} className="mr-0.5 inline" />Details</button>{hasAccess ? <a href={viewUrl || undefined} target={viewUrl ? "_blank" : undefined} rel="noreferrer" className={`rounded-md px-1 py-2 text-center text-[11px] font-semibold ${viewUrl ? "bg-[#e86516] text-white hover:bg-[#c84c0b]" : "pointer-events-none bg-slate-200 text-slate-400"}`}>View</a> : <button type="button" onClick={() => handleEbookPurchase(material)} disabled={processingEbookId !== null} className="rounded-md bg-[#e86516] px-1 py-2 text-center text-[11px] font-semibold text-white hover:bg-[#c84c0b] disabled:cursor-wait disabled:opacity-60">{processingEbookId === material.id ? "Processing..." : "Buy"}</button>}</div></div>
             </div>
           </article>;
         })}</div>}
