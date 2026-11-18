@@ -21,6 +21,9 @@ import {
   fetchEbookMaterials,
   createRazorpayOrder,
   verifyRazorpayPayment,
+  createTestSeriesRazorpayOrder,
+  verifyTestSeriesRazorpayPayment,
+  isRazorpayVerificationSuccessful,
 } from "../../services/backendService.js";
 import { payWithRazorpay } from "../../utils/razorpay.js";
 import { API_BASE_URL } from "../../utils/api.js";
@@ -988,25 +991,39 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
     setPaymentTarget(series);
 
     try {
-      const metadata = { testSeriesId: series.id, testSeriesTitle: series.title, amount };
-      const order = await createRazorpayOrder(amount, student.mobile, metadata);
-      if (!order?.id || !String(order.id).startsWith("order_")) throw new Error("Invalid Razorpay order received from the server.");
+      const order = await createTestSeriesRazorpayOrder(series.id, amount, studentId, student.mobile);
+      const razorpayOrderId = order?.razorpayOrderId || order?.orderId || order?.id;
+      if (!razorpayOrderId || !String(razorpayOrderId).startsWith("order_")) {
+        throw new Error("Invalid Razorpay order received from the server.");
+      }
+      const metadata = {
+        testSeriesId: series.id,
+        testSeriesTitle: series.title,
+        studentId,
+        amount,
+      };
 
       payWithRazorpay({
         amount,
-        amountInPaise: Number(order.amount),
+        amountInPaise: Number(order.amount) * 100,
         currency: order.currency || "INR",
         name: student.studentName || student.name,
         email: student.email,
         contact: student.mobile,
-        orderId: order.id,
+        orderId: razorpayOrderId,
         description: `${series.title} Test Series`,
         onSuccess: async ({ paymentId, orderId, signature }) => {
           try {
-            const verification = await verifyRazorpayPayment({ orderId: orderId || order.id, paymentId, signature, ...metadata });
-            const verified = verification === "Payment Successful" || verification?.success === true || verification?.verified === true || verification?.message === "Payment verified";
+            const verification = await verifyTestSeriesRazorpayPayment({
+              orderId: orderId || razorpayOrderId,
+              paymentId,
+              signature,
+              studentId,
+              testSeriesId: series.id,
+            });
+            const verified = isRazorpayVerificationSuccessful(verification);
             if (!verified) throw new Error("Payment verification failed.");
-            const record = saveTestSeriesPayment(series.id, { ...metadata, studentId, paymentId, orderId: orderId || order.id, signature, status: "PAID" });
+            const record = saveTestSeriesPayment(series.id, { ...metadata, studentId, paymentId, orderId: orderId || razorpayOrderId, signature, status: "PAID" });
             setPaymentTarget(null);
             setPaymentSuccess(record);
           } catch (error) {
@@ -1058,7 +1075,7 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
         onSuccess: async ({ paymentId, orderId, signature }) => {
           try {
             const verifiedPayment = await verifyRazorpayPayment({ orderId: orderId || order.id, paymentId, signature, ...metadata });
-            const verified = verifiedPayment === "Payment Successful" || verifiedPayment?.success === true || verifiedPayment?.verified === true || verifiedPayment?.message === "Payment verified";
+            const verified = isRazorpayVerificationSuccessful(verifiedPayment);
             if (!verified) throw new Error("Payment verification failed.");
             const record = saveTestSeriesPayment("student-fees", {
               ...metadata,

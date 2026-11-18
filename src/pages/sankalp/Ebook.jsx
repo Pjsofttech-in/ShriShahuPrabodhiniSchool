@@ -2,11 +2,19 @@ import React, { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { BookOpen, ChevronDown, Eye, FileText, LoaderCircle, Search, Share2, X } from "lucide-react";
 import PageHeader from "../../components/PageHeader.jsx";
-import { createRazorpayOrder, fetchEbookCategories, fetchEbookMaterials, fetchEbookSubcategories, fetchStudentPayments, verifyRazorpayPayment } from "../../services/backendService.js";
+import {
+  createEbookRazorpayOrder,
+  fetchEbookCategories,
+  fetchEbookMaterials,
+  fetchEbookSubcategories,
+  fetchUserEbookPurchases,
+  verifyEbookRazorpayPayment,
+  isRazorpayVerificationSuccessful,
+} from "../../services/backendService.js";
 import { API_BASE_URL } from "../../utils/api.js";
 import { payWithRazorpay } from "../../utils/razorpay.js";
 import { useAuth } from "../../context/AuthContext.jsx";
-import { hasPaidStudentFees, isSuccessfulPayment } from "../../utils/testSeriesAccess.js";
+import { hasPaidStudentFees } from "../../utils/testSeriesAccess.js";
 
 function mediaUrl(value) {
   if (!value) return "";
@@ -45,12 +53,6 @@ function normaliseMaterial(item) {
     validity: item?.validity ?? "",
     downloadButton: item?.downloadButton === true,
   };
-}
-
-function getEbookIdFromPayment(payment) {
-  const metadata = payment?.metadata ?? payment?.paymentMetadata ?? payment?.notes ?? {};
-  return payment?.ebookId ?? payment?.ebook_id ?? payment?.materialId ?? payment?.material_id ??
-    metadata?.ebookId ?? metadata?.ebook_id ?? metadata?.materialId ?? metadata?.material_id;
 }
 
 function Cover({ material }) {
@@ -106,17 +108,16 @@ export default function Ebook() {
   useEffect(() => {
     if (!isAuthenticatedStudent) return undefined;
     let active = true;
-    fetchStudentPayments(studentId).then((payments) => {
+    fetchUserEbookPurchases(user?.email).then((materials) => {
       if (!active) return;
-      const purchasedIds = payments
-        .filter(isSuccessfulPayment)
-        .map(getEbookIdFromPayment)
+      const purchasedIds = materials
+        .map((material) => material?.id ?? material?.materialId)
         .filter((id) => id !== undefined && id !== null)
         .map(String);
       setPurchasedEbookIds(new Set(purchasedIds));
     });
     return () => { active = false; };
-  }, [isAuthenticatedStudent, studentId]);
+  }, [isAuthenticatedStudent, user?.email]);
 
   const types = useMemo(() => ["All", ...new Set(materials.map((item) => item.materialType).filter(Boolean))], [materials]);
   const categoryOptions = useMemo(() => {
@@ -166,47 +167,37 @@ export default function Ebook() {
     setPurchaseError("");
     setPurchaseSuccess("");
 
-    const metadata = {
-      studentId,
-      ebookId: material.id,
-      ebookTitle: material.title,
-      paymentType: "EBOOK_PURCHASE",
-      purpose: "EBOOK_PURCHASE",
-      amount,
-    };
-
     const finishPurchase = () => {
       purchaseInFlightRef.current = false;
       setProcessingEbookId(null);
     };
 
     try {
-      const order = await createRazorpayOrder(amount, contact, metadata);
-      if (!order?.id || !String(order.id).startsWith("order_")) {
+      const order = await createEbookRazorpayOrder(material.id, amount, studentId, contact);
+      const razorpayOrderId = order?.razorpayOrderId || order?.orderId || order?.id;
+      if (!razorpayOrderId || !String(razorpayOrderId).startsWith("order_")) {
         throw new Error("Invalid Razorpay order received from the server.");
       }
 
       await payWithRazorpay({
         amount,
-        amountInPaise: Number(order.amount),
+        amountInPaise: Number(order.amount) * 100,
         currency: order.currency || "INR",
         name: user?.studentName || user?.name,
         email: user?.email,
         contact,
-        orderId: order.id,
+        orderId: razorpayOrderId,
         description: material.title,
         onSuccess: async ({ paymentId, orderId, signature }) => {
           try {
-            const verification = await verifyRazorpayPayment({
-              orderId: orderId || order.id,
+            const verification = await verifyEbookRazorpayPayment({
+              orderId: orderId || razorpayOrderId,
               paymentId,
               signature,
-              ...metadata,
+              studentId,
+              ebookId: material.id,
             });
-            const verified = verification === "Payment Successful" ||
-              verification?.success === true ||
-              verification?.verified === true ||
-              verification?.message === "Payment verified";
+            const verified = isRazorpayVerificationSuccessful(verification);
             if (!verified) throw new Error("Payment verification failed.");
 
             setPurchasedEbookIds((current) => new Set([...current, String(material.id)]));

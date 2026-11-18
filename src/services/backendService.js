@@ -1319,6 +1319,21 @@ export async function fetchStudentPayments(studentId) {
   }
 }
 
+export async function fetchUserEbookPurchases(email) {
+  if (!email) return [];
+  try {
+    const response = await api.get("/api/vmUserMaterial/UserAndMaterialsByUsernameAndEmail", {
+      params: { email },
+    });
+    const payload = response.data;
+    const materials = payload?.materials ?? payload?.data?.materials ?? payload?.data ?? payload;
+    return normalizeList(materials);
+  } catch (error) {
+    console.warn("fetchUserEbookPurchases failed", error?.response?.status || error?.message);
+    return [];
+  }
+}
+
 // Fetch the complete result history for the authenticated student.
 export async function fetchStudentResults(studentId, profile = null) {
   if (!studentId) return [];
@@ -1769,7 +1784,8 @@ export async function createRazorpayOrder(amount, mobileNo, metadata = {}) {
       ...metadata,
     });
 
-    return response.data;
+    const result = response.data;
+    return typeof result === "string" ? JSON.parse(result) : result;
   } catch (error) {
     console.error(
       "Could not create Razorpay order:",
@@ -1795,20 +1811,7 @@ export async function verifyRazorpayPayment({ orderId, paymentId, signature, ...
       headers: response.headers
     });
 
-    // Return the full data object (it might be wrapped or have multiple levels)
     const result = response.data;
-    
-    // If the backend returns a success flag, return a success indicator
-    if (result?.success === true || result?.verified === true) {
-      return result;
-    }
-    
-    // If it's a string response, return as-is
-    if (typeof result === "string") {
-      return result;
-    }
-    
-    // Otherwise return the data object
     return result;
   } catch (error) {
     console.error(
@@ -1818,4 +1821,64 @@ export async function verifyRazorpayPayment({ orderId, paymentId, signature, ...
 
     throw error;
   }
+}
+
+export async function createTestSeriesRazorpayOrder(testSeriesId, amount, studentId, mobileNo) {
+  const response = await api.post(`/api/payments/purchase/testSeries/${encodeURIComponent(testSeriesId)}`, {
+    amount,
+    paymentMode: "UPI",
+    paymentStatus: "PENDING",
+    mobileNo,
+    studentId,
+  });
+  const result = response.data;
+  return typeof result === "string" ? JSON.parse(result) : result;
+}
+
+export async function verifyTestSeriesRazorpayPayment({ orderId, paymentId, signature, studentId, testSeriesId }) {
+  const response = await api.post("/api/payments/verify/testSeries", {
+    orderId,
+    paymentId,
+    signature,
+    paymentMode: "UPI",
+    paymentStatus: "SUCCESS",
+    studentId,
+  });
+  return response.data;
+}
+
+export async function createEbookRazorpayOrder(ebookId, amount, studentId, mobileNo) {
+  const response = await api.post(`/api/payments/purchase/ebook/${encodeURIComponent(ebookId)}`, {
+    amount,
+    paymentMode: "UPI",
+    paymentStatus: "PENDING",
+    mobileNo,
+    studentId,
+  });
+  const result = response.data;
+  return typeof result === "string" ? JSON.parse(result) : result;
+}
+
+export async function verifyEbookRazorpayPayment({ orderId, paymentId, signature, studentId, ebookId }) {
+  const response = await api.post("/api/payments/verify/ebook", {
+    orderId,
+    paymentId,
+    signature,
+    paymentMode: "UPI",
+    paymentStatus: "SUCCESS",
+    studentId,
+  });
+  return response.data;
+}
+
+export function isRazorpayVerificationSuccessful(result) {
+  if (typeof result === "string") {
+    return result.trim().toLowerCase() === "payment successful";
+  }
+  if (!result || typeof result !== "object") return false;
+  return result.success === true ||
+    result.verified === true ||
+    String(result.status ?? result.paymentStatus ?? "").trim().toUpperCase() === "SUCCESS" ||
+    String(result.status ?? result.paymentStatus ?? "").trim().toUpperCase() === "COMPLETED" ||
+    String(result.message ?? "").trim().toLowerCase() === "payment verified";
 }

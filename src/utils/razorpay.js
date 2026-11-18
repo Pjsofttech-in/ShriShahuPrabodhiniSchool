@@ -6,7 +6,14 @@ export const RAZORPAY_KEY_ID = import.meta.env.VITE_RAZORPAY_KEY_ID;
 export function loadRazorpayScript() {
   return new Promise((resolve) => {
     if (window.Razorpay) return resolve(true);
+    const existingScript = document.querySelector('script[data-razorpay-checkout="true"]');
+    if (existingScript) {
+      existingScript.addEventListener("load", () => resolve(true), { once: true });
+      existingScript.addEventListener("error", () => resolve(false), { once: true });
+      return;
+    }
     const script = document.createElement("script");
+    script.dataset.razorpayCheckout = "true";
     script.src = "https://checkout.razorpay.com/v1/checkout.js";
     script.onload = () => resolve(true);
     script.onerror = () => resolve(false);
@@ -26,12 +33,9 @@ export function loadRazorpayScript() {
  * @param {Function} opts.onFailure - called with (error) on failure/cancel
  */
 export async function payWithRazorpay({ amount, amountInPaise, currency = "INR", name, email, contact, orderId, description, onSuccess, onFailure }) {
-  console.log("Razorpay Live Key:", import.meta.env.VITE_RAZORPAY_KEY_ID);
-  console.log("Razorpay Order ID:", orderId);
-
-  if (!RAZORPAY_KEY_ID || !RAZORPAY_KEY_ID.startsWith("rzp_live_")) {
+  if (!RAZORPAY_KEY_ID || !/^rzp_(live|test)_/.test(RAZORPAY_KEY_ID)) {
     console.error("Invalid Razorpay Live Key ID.");
-    onFailure && onFailure("Razorpay Live configuration is missing or invalid.");
+    onFailure && onFailure("Razorpay configuration is missing or invalid.");
     return;
   }
 
@@ -52,14 +56,30 @@ export async function payWithRazorpay({ amount, amountInPaise, currency = "INR",
     return;
   }
 
+  const numericAmount = Number(amount);
+  if (!Number.isFinite(numericAmount) || numericAmount <= 0) {
+    onFailure && onFailure("A valid payment amount is required.");
+    return;
+  }
+
+  const paiseAmount = Number(amountInPaise);
+  if (Number.isFinite(paiseAmount) && paiseAmount <= 0) {
+    onFailure && onFailure("A valid Razorpay order amount was not received.");
+    return;
+  }
+
   const options = {
     key: RAZORPAY_KEY_ID,
-    amount: Number.isFinite(Number(amountInPaise)) ? Number(amountInPaise) : amount * 100,
+    amount: Number.isFinite(paiseAmount) ? paiseAmount : numericAmount * 100,
     currency: currency || "INR",
     name: "Shri Shahu Prabodhini",
     description: description || "Sankalp Scholarship Exam Registration Fee",
     order_id: orderId,
     handler: function (response) {
+      if (!response?.razorpay_payment_id || !response?.razorpay_order_id || !response?.razorpay_signature) {
+        onFailure && onFailure("Razorpay returned an incomplete payment response.");
+        return;
+      }
       onSuccess && onSuccess({
         paymentId: response.razorpay_payment_id,
         orderId: response.razorpay_order_id,
