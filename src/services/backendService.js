@@ -1320,18 +1320,22 @@ export async function fetchStudentPayments(studentId) {
 }
 
 export async function fetchUserEbookPurchases(email) {
-  if (!email) return [];
-  try {
-    const response = await api.get("/api/vmUserMaterial/UserAndMaterialsByUsernameAndEmail", {
-      params: { email },
-    });
-    const payload = response.data;
-    const materials = payload?.materials ?? payload?.data?.materials ?? payload?.data ?? payload;
-    return normalizeList(materials);
-  } catch (error) {
-    console.warn("fetchUserEbookPurchases failed", error?.response?.status || error?.message);
-    return [];
-  }
+  if (!email) throw new Error("An email address is required to load ebook purchases.");
+  const response = await api.get("/api/vmUserMaterial/UserAndMaterialsByUsernameAndEmail", {
+    params: { email },
+  });
+  const payload = response.data;
+  const materials = payload?.materials ?? payload?.data?.materials ?? payload?.data ?? payload;
+  return normalizeList(materials);
+}
+
+export async function addUserEbookPurchase({ email, materialId, paidAmount }) {
+  const response = await api.post("/api/vmUserMaterial/addUserMaterialAssociation", {
+    email,
+    materialId,
+    paidAmount,
+  });
+  return response.data;
 }
 
 // Fetch the complete result history for the authenticated student.

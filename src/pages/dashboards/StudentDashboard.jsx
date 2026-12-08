@@ -991,7 +991,15 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
     setPaymentTarget(series);
 
     try {
-      const order = await createTestSeriesRazorpayOrder(series.id, amount, studentId, student.mobile);
+      const studentProfile = student?.email
+        ? await fetchStudentByEmail(student.email)
+        : await fetchStudentByMobile(student.mobile);
+      const resolvedStudentId = studentProfile?.id ?? studentProfile?.studentId ?? studentId;
+      if (!resolvedStudentId) {
+        throw new Error("Could not identify the student record. Please refresh and try again.");
+      }
+
+      const order = await createTestSeriesRazorpayOrder(series.id, amount, resolvedStudentId, student.mobile);
       const razorpayOrderId = order?.razorpayOrderId || order?.orderId || order?.id;
       if (!razorpayOrderId || !String(razorpayOrderId).startsWith("order_")) {
         throw new Error("Invalid Razorpay order received from the server.");
@@ -1018,7 +1026,7 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
               orderId: orderId || razorpayOrderId,
               paymentId,
               signature,
-              studentId,
+              studentId: resolvedStudentId,
               testSeriesId: series.id,
             });
             const verified = isRazorpayVerificationSuccessful(verification);
