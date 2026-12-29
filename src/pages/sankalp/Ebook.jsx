@@ -15,6 +15,7 @@ import {
   isRazorpayVerificationSuccessful,
 } from "../../services/backendService.js";
 import { API_BASE_URL } from "../../utils/api.js";
+import { isUnauthorizedError } from "../../utils/apiErrors.js";
 import { payWithRazorpay } from "../../utils/razorpay.js";
 import { useAuth } from "../../context/AuthContext.jsx";
 
@@ -96,13 +97,20 @@ export default function Ebook() {
   const isAuthenticatedStudent = Boolean(user && String(user.role || "").toLowerCase() === "student" && studentId && authToken);
 
   useEffect(() => {
-    Promise.all([fetchEbookMaterials(), fetchEbookCategories(), fetchEbookSubcategories()])
-      .then(([loadedMaterials, loadedCategories, loadedSubcategories]) => {
-        setMaterials(loadedMaterials.map(normaliseMaterial).filter((item) => item.id != null));
-        setCategories(loadedCategories);
-        setSubcategories(loadedSubcategories);
+    // The catalogue only needs the material list. Category/subcategory lists
+    // are optional (filters fall back to names found on the materials).
+    Promise.allSettled([fetchEbookMaterials(), fetchEbookCategories(), fetchEbookSubcategories()])
+      .then(([materialsResult, categoriesResult, subcategoriesResult]) => {
+        if (materialsResult.status === "rejected") throw materialsResult.reason;
+        setMaterials(materialsResult.value.map(normaliseMaterial).filter((item) => item.id != null));
+        if (categoriesResult.status === "fulfilled") setCategories(categoriesResult.value);
+        if (subcategoriesResult.status === "fulfilled") setSubcategories(subcategoriesResult.value);
       })
       .catch((requestError) => {
+        if (isUnauthorizedError(requestError)) {
+          setError("LOGIN_REQUIRED");
+          return;
+        }
         const message = requestError?.response?.data?.message || requestError?.response?.data?.error;
         setError(message || "Ebooks are temporarily unavailable.");
       })
@@ -318,7 +326,8 @@ export default function Ebook() {
         {isAuthenticatedStudent && ownershipStatus === "error" && <p role="alert" className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Could not verify your ebook purchases. Buying is disabled to prevent a duplicate payment. <button type="button" onClick={() => setOwnershipRetry((attempt) => attempt + 1)} className="ml-1 font-bold underline">Retry</button></p>}
         {pendingAccess && <p role="alert" className="mb-5 rounded-lg border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">Your payment was verified, but access activation is still pending. <button type="button" onClick={retryAccessActivation} disabled={processingEbookId !== null} className="ml-1 font-bold underline disabled:opacity-50">Retry access activation</button></p>}
         {loading && <div className="flex justify-center gap-2 py-20 text-muted"><LoaderCircle className="animate-spin" /> Loading ebooks...</div>}
-        {!loading && error && <div className="py-20 text-center text-red-600">{error}</div>}
+        {!loading && error === "LOGIN_REQUIRED" && <div className="py-20 text-center"><p className="text-navy">Please login to browse ebooks.</p><button type="button" onClick={() => navigate("/login", { state: { next: window.location.pathname } })} className="btn-primary mt-4">Login</button></div>}
+        {!loading && error && error !== "LOGIN_REQUIRED" && <div className="py-20 text-center text-red-600">{error}</div>}
         {!loading && !error && filteredMaterials.length === 0 && <div className="py-20 text-center text-muted">No ebooks found. <button type="button" onClick={resetFilters} className="font-semibold text-[#e86516] underline">Clear filters</button></div>}
         {!loading && !error && filteredMaterials.length > 0 && <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">{filteredMaterials.map((material) => {
           const isFree = material.status === "free" || material.price <= 0;
