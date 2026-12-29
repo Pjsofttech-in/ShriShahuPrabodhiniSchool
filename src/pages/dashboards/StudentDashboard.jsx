@@ -11,11 +11,9 @@ import {
   fetchStudentByEmail,
   fetchCoordinators,
   fetchCenters,
-  fetchQuestionsByExamId,
   fetchStudentResults,
   fetchStudentPayments,
   fetchExamAttemptResult,
-  fetchStudentResultById,
   getRememberedExamTimestamps,
   fetchTestSeries,
   fetchEbookMaterials,
@@ -224,30 +222,7 @@ async function enrichAttemptWithQuestions(attempt) {
   if (!getResultTimestamp(enrichedAttempt, "started", false) && rememberedTimestamps.startedAt) enrichedAttempt.startedAt = rememberedTimestamps.startedAt;
   if (!getResultTimestamp(enrichedAttempt, "submitted", false) && rememberedTimestamps.submittedAt) enrichedAttempt.submittedAt = rememberedTimestamps.submittedAt;
   const result = enrichedAttempt.result ?? enrichedAttempt;
-  const examId = result.examId ?? result.exam_id ?? result.data?.examId ?? result.data?.exam_id ?? result.exam?.id ?? result.exam?.examId ?? attempt.examId ?? attempt.exam_id ?? attempt.data?.examId ?? attempt.exam?.id;
   const answerRows = findQuestionList(result);
-
-  if (examId) {
-    try {
-      const questionBank = await fetchQuestionsByExamId(examId);
-      if (questionBank.length > 0 && answerRows?.length) {
-        const questions = answerRows.map((answerRow, index) => {
-          const answerText = getQuestionText(answerRow).trim().toLowerCase();
-          const matchingQuestion = questionBank.find((question) => {
-            const sameId = getQuestionId(question) != null && String(getQuestionId(question)) === String(getQuestionId(answerRow));
-            const sameText = answerText && getQuestionText(question).trim().toLowerCase() === answerText;
-            return sameId || sameText;
-          }) || questionBank[index];
-          return { ...matchingQuestion, ...answerRow, question: answerRow.question ?? matchingQuestion };
-        });
-        enrichedAttempt = enrichedAttempt.result
-          ? { ...enrichedAttempt, result: { ...enrichedAttempt.result, questions } }
-          : { ...enrichedAttempt, questions };
-      }
-    } catch (error) {
-      console.warn("Could not load question keys for score calculation.", error);
-    }
-  }
 
   const questions = findQuestionList(enrichedAttempt.result ?? enrichedAttempt);
   return questions?.length ? applyCalculatedScore(enrichedAttempt, questions) : enrichedAttempt;
@@ -504,13 +479,9 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
         const lookupIds = [
           studentData?.studentId,
           studentData?.student?.id,
-          studentData?.id,
-          studentData?.userId,
           user?.studentId,
           user?.student?.id,
-          user?.id,
-          user?.userId,
-        ].filter(Boolean);
+        ].filter(Boolean); // never use the login user id here: it is a different id and could load another student
         for (const id of lookupIds) {
           try {
             const found = await fetchStudentById(id);
@@ -580,7 +551,7 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
     const id = student?.id ?? student?.studentId ?? user?.studentId;
     if (!id) return;
     let active = true;
-    fetchStudentPayments(id).then((payments) => { if (active) setApiPayments(payments); });
+    fetchStudentPayments(id).then((payments) => { if (active) setApiPayments(payments); }).catch(() => { /* keep locally saved payments if the server list is unavailable */ });
     return () => { active = false; };
   }, [student?.id, student?.studentId, user?.studentId]);
 
@@ -684,7 +655,6 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
   async function viewAttempt(attempt, initialView = "questions") {
     setAttemptModalView(initialView);
     const attemptId = attempt.attemptId ?? attempt.id ?? attempt.resultId ?? attempt.attempt_id;
-    const resultId = attempt.resultId ?? attempt.result?.id ?? attempt.id;
     if (!attemptId) {
       setSelectedAttempt(attempt);
       setShowAttemptModal(true);
@@ -692,15 +662,10 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
     }
 
     try {
-      const [attemptDetails, resultDetails] = await Promise.allSettled([
-        fetchExamAttemptResult(attemptId),
-        resultId ? fetchStudentResultById(resultId) : Promise.resolve(null),
-      ]);
-      const liveResult = attemptDetails.status === "fulfilled" ? attemptDetails.value : null;
-      const historyResult = resultDetails.status === "fulfilled" ? resultDetails.value : null;
-      if (!liveResult && !historyResult) throw new Error("No result data was returned for this attempt.");
-      // The attempt endpoint is the source of truth for lifecycle timestamps.
-      const enrichedAttempt = await enrichAttemptWithQuestions({ ...attempt, ...historyResult, ...liveResult, attemptId });
+      // Results are always read by attempt id. The attempt endpoint is the source of truth.
+      const liveResult = await fetchExamAttemptResult(attemptId);
+      if (!liveResult) throw new Error("No result data was returned for this attempt.");
+      const enrichedAttempt = await enrichAttemptWithQuestions({ ...attempt, ...liveResult, attemptId });
       setSelectedAttempt(enrichedAttempt);
     } catch (error) {
       console.warn("Could not load exam attempt result.", error);

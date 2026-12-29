@@ -5,10 +5,8 @@ import {
   fetchExams,
   startExamAttempt,
   fetchAttemptQuestions,
-  fetchQuestionsByExamId,
   saveAttemptAnswer,
   submitExamAttempt,
-  fetchStudentResultById,
   fetchExamAttemptResult,
   rememberExamAttempt,
   rememberExamResult,
@@ -16,13 +14,30 @@ import {
   rememberExamSubmittedAt,
 } from "../../services/backendService.js";
 import { useAuth } from "../../context/AuthContext.jsx";
+import { getApiErrorMessage } from "../../utils/apiErrors.js";
 
-// The backend grades by comparing selectedAnswer with the question's correctAnswer, so send
-// the same format the answer key uses: an option letter (A-D) or the option text.
+// The backend grades by comparing selectedAnswer with the question's stored correctAnswer.
+// Questions are saved with an option letter (A-D) as the key, and the student never receives the key, so send the letter.
 function answerPayloadValue(question, optionIndex) {
-  const key = question?.correctAnswer;
-  if (typeof key === "string" && /^[a-d]$/i.test(key.trim())) return String.fromCharCode(65 + optionIndex);
-  return question.options[optionIndex];
+  return String.fromCharCode(65 + optionIndex);
+}
+
+// Seconds left for an attempt. The server decides when the attempt ends (expiresAt), so prefer that.
+// expiresAt is a zone-less server timestamp: if it disagrees with this device's clock by more than the
+// exam length (different time zone / wrong clock) it cannot be trusted, so use the server's duration instead.
+function secondsLeftForAttempt(attempt, examDetails) {
+  const durationMinutes = Number(attempt?.duration) || Number(examDetails?.duration) || 0;
+  const durationSeconds = durationMinutes > 0 ? Math.round(durationMinutes * 60) : 0;
+  const expiresAtMs = attempt?.expiresAt ? new Date(attempt.expiresAt).getTime() : NaN;
+  const startedAtMs = attempt?.startedAt ? new Date(attempt.startedAt).getTime() : NaN;
+
+  if (Number.isFinite(expiresAtMs)) {
+    const remaining = Math.floor((expiresAtMs - Date.now()) / 1000);
+    const limit = durationSeconds || (Number.isFinite(startedAtMs) ? Math.round((expiresAtMs - startedAtMs) / 1000) : 0);
+    if (remaining > 0 && (!limit || remaining <= limit + 120)) return remaining;
+    if (!durationSeconds && limit > 0) return limit;
+  }
+  return durationSeconds || 10 * 60;
 }
 
 function answerOptionIndex(value, options) {
@@ -196,42 +211,20 @@ export default function ExamPlayer() {
           attempt.attemptId,
           attempt.startedAt ?? attempt.started_at ?? attempt.startTime ?? attempt.start_time ?? attempt.startDateTime ?? attempt.start_date_time ?? new Date().toISOString()
         );
-        let backendQs = [];
-        try {
-          backendQs = await fetchAttemptQuestions(attempt.attemptId);
-        } catch (questionError) {
-          console.warn("Attempt questions endpoint unavailable; loading live questions by exam.", questionError);
-        }
-        const questionBank = await fetchQuestionsByExamId(id, { useLocalFallback: false });
-        if (!backendQs.length) backendQs = questionBank;
-        const getQuestionId = (item) => {
-          const nested = item?.question && typeof item.question === "object" ? item.question : {};
-          return item?.questionId ?? item?.question_id ?? item?.id ?? nested.questionId ?? nested.question_id ?? nested.id;
-        };
-        const normalized = backendQs.map((question, index) => {
-          const questionId = getQuestionId(question);
-          const answerKeyQuestion = questionBank.find((candidate) => {
-            const candidateId = getQuestionId(candidate);
-            return questionId != null && candidateId != null && String(candidateId) === String(questionId);
-          });
-          return normalizeQuestion(question, index, answerKeyQuestion);
-        });
+        const backendQs = await fetchAttemptQuestions(attempt.attemptId);
+        const normalized = backendQs.map((question, index) => normalizeQuestion(question, index));
 
         if (!normalized.length) throw new Error("This exam has no questions in the database.");
 
         setQuestions(normalized);
 
-        const durationMin = Number(examDetails?.duration) || 10;
-        const sec = durationMin * 60;
+        const sec = secondsLeftForAttempt(attempt, examDetails);
         initialDurationRef.current = sec;
         setTimeLeft(sec);
         setAttemptReady(true);
       } catch (err) {
         console.error("Failed to load exam questions:", err);
-        const backendMessage = typeof err?.response?.data === "string"
-          ? err.response.data
-          : err?.response?.data?.message || err?.response?.data?.error;
-        setLoadError(backendMessage || (err?.response?.status ? `Exam API failed (${err.response.status}).` : err?.message) || "Unable to load questions for this exam.");
+        setLoadError(getApiErrorMessage(err, "Unable to load questions for this exam."));
       } finally {
         setLoading(false);
       }
@@ -288,7 +281,7 @@ export default function ExamPlayer() {
       }).catch((error) => {
         console.warn("Failed to save answer:", error);
         failedAnswerSavesRef.current.add(String(qid));
-        setSubmitError(error?.response?.data?.message || "An answer could not be saved. Please try again before submitting.");
+        setSubmitError(getApiErrorMessage(error, "An answer could not be saved. Please try again before submitting."));
         return false;
       });
       pendingAnswerSavesRef.current.add(savePromise);
@@ -317,28 +310,12 @@ export default function ExamPlayer() {
     } catch (error) {
       console.warn("Failed to save answer:", error);
       failedAnswerSavesRef.current.add(String(question.id));
-      setSubmitError(error?.response?.data?.message || "An answer could not be saved. Please try again.");
+      setSubmitError(getApiErrorMessage(error, "An answer could not be saved. Please try again."));
     } finally {
       setSavingAnswer(false);
     }
   }
 
-
-  function computeResult() {
-    let score = 0;
-    let maxScore = 0;
-     let answerKeyAvailable = true;
-    questions.forEach((q) => {
-      maxScore += Number(q.marks || 1);
-      const given = answers[q.id];
-       if (!Number.isInteger(q.correctIndex)) {
-         answerKeyAvailable = false;
-       } else if (typeof given !== 'undefined' && Number(given) === Number(q.correctIndex)) {
-        score += Number(q.marks || 1);
-      }
-    });
-     return { score, maxScore, total: questions.length, answerKeyAvailable };
-  }
 
   const { user, refreshProfile } = useAuth();
 
@@ -399,14 +376,6 @@ export default function ExamPlayer() {
       } catch (refreshError) {
         console.warn("Exam was submitted, but the persisted attempt result could not be refreshed.", refreshError);
       }
-      const persistedResultId = submittedResult?.resultId ?? submittedResult?.id ?? submittedResult?.result?.id;
-      if (persistedResultId) {
-        try {
-          submittedResult = mergeResultResponses(submittedResult, await fetchStudentResultById(persistedResultId));
-        } catch (refreshError) {
-          console.warn("Submitted result was saved, but the persisted result refresh failed.", refreshError);
-        }
-      }
       const responseData = submittedResult?.data ?? submittedResult?.result ?? submittedResult;
       const responseObject = responseData && typeof responseData === "object" && !Array.isArray(responseData) ? responseData : {};
       const serverQuestionRows = [responseObject.questions, responseObject.questionsList, responseObject.questions_list, responseObject.questionResponses, responseObject.question_responses, responseObject.resultQuestions, responseObject.result_questions, responseObject.resultQuestionResponses, responseObject.result_question_responses, responseObject.questionResults, responseObject.question_results, responseObject.details, responseObject.answers]
@@ -448,24 +417,20 @@ export default function ExamPlayer() {
           marks: question.marks || serverRow.marks || 1,
         };
       });
-      const localResult = computeResult();
+      const totalQuestionMarks = questions.reduce((total, question) => total + Number(question.marks || 1), 0);
       const serverScoreValue = responseObject.obtainedMarks ?? responseObject.obtained_marks ?? responseObject.score ?? responseObject.marks ?? responseObject.totalMarksObtained;
       const serverScore = serverScoreValue == null || serverScoreValue === "" ? null : Number(serverScoreValue);
       const keyedRows = questionResults.filter((row) => row.marksObtained != null);
-      const score = localResult.answerKeyAvailable
-        ? localResult.score
-        : Number.isFinite(serverScore)
-          ? serverScore
-          : keyedRows.length === questionResults.length
-            ? keyedRows.reduce((total, row) => total + Number(row.marksObtained || 0), 0)
-            : null;
+      const score = Number.isFinite(serverScore)
+        ? serverScore
+        : keyedRows.length === questionResults.length
+          ? keyedRows.reduce((total, row) => total + Number(row.marksObtained || 0), 0)
+          : null;
       const serverMaxValue = responseObject.maxScore ?? responseObject.totalMarks ?? responseObject.total_marks ?? responseObject.maxMarks ?? responseObject.total;
       const serverMax = serverMaxValue == null || serverMaxValue === "" ? null : Number(serverMaxValue);
-      const maxScore = localResult.answerKeyAvailable ? localResult.maxScore : Number.isFinite(serverMax) ? serverMax : localResult.maxScore;
+      const maxScore = Number.isFinite(serverMax) ? serverMax : totalQuestionMarks;
       const serverPercentage = responseObject.percentage ?? responseObject.percent;
-      const percentage = localResult.answerKeyAvailable && maxScore
-        ? Math.round((score / maxScore) * 100)
-        : serverPercentage ?? (score != null && maxScore ? Math.round((score / maxScore) * 100) : null);
+      const percentage = serverPercentage ?? (score != null && maxScore ? Math.round((score / maxScore) * 100) : null);
       const finalResult = {
         ...responseObject,
         status: percentage == null ? responseObject.status ?? responseObject.resultStatus ?? "Submitted" : Number(String(percentage).trim().replace(/%$/, "")) >= 35 ? "Pass" : "Fail",
@@ -493,7 +458,7 @@ export default function ExamPlayer() {
       try { await refreshProfile(); } catch (e) { /* ignore */ }
     } catch (err) {
       console.warn('Result submission failed:', err);
-      setSubmitError(err?.response?.data?.message || err?.message || "Unable to submit this exam.");
+      setSubmitError(getApiErrorMessage(err, "Unable to submit this exam."));
       setSubmitted(false);
       submittingRef.current = false;
     }

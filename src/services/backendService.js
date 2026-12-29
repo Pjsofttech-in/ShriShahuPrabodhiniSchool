@@ -1,4 +1,4 @@
-import api, { API_BASE_URL } from "../utils/api.js";
+import api from "../utils/api.js";
 
 const DYNAMIC_PROFILE_URL =
   import.meta.env.VITE_DYNAMIC_PROFILE_URL || window.location.hostname;
@@ -163,51 +163,6 @@ const LOCAL_EXAMS = LOCAL_TEST_SERIES.flatMap((series) =>
   }))
 );
 
-const LOCAL_QUESTION_BANK = {
-  10: [
-    { id: "q-10-1", examId: 10, question: "भारत की राजधानी है:", options: ["पुणे", "दिल्ली", "महाराष्ट्र", "कोलकाता"], correctIndex: 1, marks: 2, sequence: 1 },
-    { id: "q-10-2", examId: 10, question: "गणित में 25 + 15 = ?", options: ["30", "35", "40", "45"], correctIndex: 2, marks: 2, sequence: 2 },
-    { id: "q-10-3", examId: 10, question: "सूर्य का रंग क्या है?", options: ["नीला", "लाल", "हरा", "सुनहरा"], correctIndex: 1, marks: 2, sequence: 3 },
-    { id: "q-10-4", examId: 10, question: "2 × 8 = ?", options: ["12", "14", "16", "18"], correctIndex: 2, marks: 2, sequence: 4 },
-    { id: "q-10-5", examId: 10, question: "किस ग्रह को 'लाल ग्रह' कहा जाता है?", options: ["शनि", "मंगल", "बुध", "वरुण"], correctIndex: 1, marks: 2, sequence: 5 },
-  ],
-  11: [
-    { id: "q-11-1", examId: 11, question: "भारत का राष्ट्रीय पक्षी कौन-सा है?", options: ["मयूर", "हंस", "काक", "पेड़"], correctIndex: 0, marks: 2, sequence: 1 },
-    { id: "q-11-2", examId: 11, question: "100 ÷ 5 = ?", options: ["15", "20", "25", "30"], correctIndex: 1, marks: 2, sequence: 2 },
-    { id: "q-11-3", examId: 11, question: "भाषा के सबसे छोटे इकाई को क्या कहते हैं?", options: ["वाक्य", "शब्द", "अक्षर", "अनुच्छेद"], correctIndex: 2, marks: 2, sequence: 3 },
-    { id: "q-11-4", examId: 11, question: "पृथ्वी पर सबसे ज्यादा पानी कहाँ है?", options: ["मैदान", "समुद्र", "पहाड़", "घास"], correctIndex: 1, marks: 2, sequence: 4 },
-    { id: "q-11-5", examId: 11, question: "पश्चिमी गोलार्ध में कौन-सी ऋतु है?", options: ["शरद", "ग्रीष्म", "शीत", "वसंत"], correctIndex: 1, marks: 2, sequence: 5 },
-  ],
-  12: [
-    { id: "q-12-1", examId: 12, question: "6 + 4 = ?", options: ["8", "10", "12", "14"], correctIndex: 1, marks: 2, sequence: 1 },
-    { id: "q-12-2", examId: 12, question: "कौन-सा प्राणी पानी में रहता है?", options: ["गाय", "मछली", "बिल्ली", "पश्ला"], correctIndex: 1, marks: 2, sequence: 2 },
-    { id: "q-12-3", examId: 12, question: "निम्न में से कौन-सा चित्र है?", options: ["सूरज", "चाँद", "तारा", "पेड़"], correctIndex: 0, marks: 2, sequence: 3 },
-    { id: "q-12-4", examId: 12, question: "5 × 3 = ?", options: ["10", "12", "15", "18"], correctIndex: 2, marks: 2, sequence: 4 },
-    { id: "q-12-5", examId: 12, question: "भारतीय राष्ट्रीय झंडे में कुल रंग कितने हैं?", options: ["2", "3", "4", "5"], correctIndex: 1, marks: 2, sequence: 5 },
-  ],
-  13: [
-    { id: "q-13-1", examId: 13, question: "9 - 4 = ?", options: ["3", "4", "5", "6"], correctIndex: 2, marks: 2, sequence: 1 },
-    { id: "q-13-2", examId: 13, question: "7 × 2 = ?", options: ["12", "13", "14", "16"], correctIndex: 2, marks: 2, sequence: 2 },
-    { id: "q-13-3", examId: 13, question: "मेरा देश कौन-सा है?", options: ["भारत", "जर्मनी", "अमेरिका", "फ्रांस"], correctIndex: 0, marks: 2, sequence: 3 },
-    { id: "q-13-4", examId: 13, question: "12 + 8 = ?", options: ["18", "20", "22", "24"], correctIndex: 1, marks: 2, sequence: 4 },
-    { id: "q-13-5", examId: 13, question: "कौन-सा पद्मा शब्द सही है?", options: ["पद्म", "पदमा", "पद्मा", "पदम"], correctIndex: 2, marks: 2, sequence: 5 },
-  ],
-  20: [
-    { id: "q-20-1", examId: 20, question: "यदि 2, 4, 8, 16 है, तो अगला पद क्या होगा?", options: ["18", "24", "32", "36"], correctIndex: 2, marks: 2, sequence: 1 },
-    { id: "q-20-2", examId: 20, question: "A, C, E, G, ?", options: ["H", "I", "J", "K"], correctIndex: 2, marks: 2, sequence: 2 },
-    { id: "q-20-3", examId: 20, question: "जैसा: घोड़ा: टट्टू, तो बिल्ली: ?", options: ["बिल्ली", "बच्चा", "कूकर", "किल्ली"], correctIndex: 0, marks: 2, sequence: 3 },
-    { id: "q-20-4", examId: 20, question: "5, 10, 15, 20, ?", options: ["22", "24", "25", "30"], correctIndex: 3, marks: 2, sequence: 4 },
-    { id: "q-20-5", examId: 20, question: "विलोम का सही मिलान है: बड़ा है ?", options: ["नाटा", "छोटा", "काला", "उच्च"], correctIndex: 1, marks: 2, sequence: 5 },
-  ],
-  30: [
-    { id: "q-30-1", examId: 30, question: "कंप्यूटर का मुख्य भाग क्या है?", options: ["माउस", "किबोर्ड", "CPU", "मॉनिटर"], correctIndex: 2, marks: 2, sequence: 1 },
-    { id: "q-30-2", examId: 30, question: "2 + 2 = ?", options: ["3", "4", "5", "6"], correctIndex: 1, marks: 2, sequence: 2 },
-    { id: "q-30-3", examId: 30, question: "जिनेमा का सही नाम क्या है?", options: ["कंप्यूटर", "विद्युत", "किसी तक"], correctIndex: 2, marks: 2, sequence: 3 },
-    { id: "q-30-4", examId: 30, question: "जलेबी का रंग क्या है?", options: ["लाल", "नीला", "गुलाबी", "हरा"], correctIndex: 2, marks: 2, sequence: 4 },
-    { id: "q-30-5", examId: 30, question: "11 + 9 = ?", options: ["18", "19", "20", "21"], correctIndex: 2, marks: 2, sequence: 5 },
-  ],
-};
-
 function readLocalStorageObject(key, fallback = {}) {
   try {
     const raw = sessionStorage.getItem(key);
@@ -302,48 +257,6 @@ function getLocalSeriesFallbackById(id) {
   };
 }
 
-function getLocalQuestionsForExam(examId) {
-  if (!examId) return [];
-
-  const fallbackIds = new Set([
-    String(examId),
-    String(examId).trim(),
-    String(Number(examId) || examId),
-  ]);
-
-  const legacyMap = {
-    101: "10",
-    102: "11",
-    103: "12",
-    104: "13",
-    201: "20",
-    301: "30",
-  };
-
-  const legacyKey = legacyMap[String(examId)];
-  if (legacyKey) fallbackIds.add(legacyKey);
-
-  const directQuestions = Array.from(fallbackIds)
-    .map((key) => LOCAL_QUESTION_BANK[key])
-    .find((questions) => Array.isArray(questions)) || [];
-
-  return directQuestions.map((question, index) => ({
-    ...question,
-    id: question.id || `local-question-${examId}-${index + 1}`,
-    questionId: question.id || `local-question-${examId}-${index + 1}`,
-    questionText: question.question,
-    correctAnswer: question.options[question.correctIndex],
-    questionType: "MCQ",
-    answerExplanation: "Demo solution",
-    sequence: question.sequence ?? index + 1,
-  }));
-}
-
-function getLocalAttemptRecord(attemptId) {
-  const attempts = readLocalStorageObject("ssp_local_attempts", {});
-  return attempts[String(attemptId)] || null;
-}
-
 async function requestFirstAvailable(endpoints, label) {
   let lastError = null;
 
@@ -398,26 +311,11 @@ export async function fetchDistricts() {
 export async function fetchTalukas(districtId) {
   if (!districtId) return [];
   const talukas = await requestFirstAvailable(
-    [
-      `/api/talukas/district/${encodeURIComponent(districtId)}`,
-      `/api/talukas?districtId=${encodeURIComponent(districtId)}`,
-    ],
+    [`/api/talukas/district/${encodeURIComponent(districtId)}`],
     "talukas"
   );
 
   return filterTalukasByDistrict(talukas, districtId);
-}
-
-export async function fetchSchools(talukaId) {
-  if (!talukaId) return [];
-  return requestFirstAvailable(
-    [
-      `/api/schools/taluka/${encodeURIComponent(talukaId)}`,
-      `/api/schools?talukaId=${encodeURIComponent(talukaId)}`,
-      "/api/schools",
-    ],
-    "schools"
-  );
 }
 
 export async function fetchCenters(talukaId) {
@@ -431,15 +329,56 @@ export async function fetchCenters(talukaId) {
 export async function fetchCoordinators(centerId = null) {
   if (centerId) {
     return requestFirstAvailable(
-      [
-        `/api/coordinators/center/${encodeURIComponent(centerId)}`,
-        `/api/coordinators?centerId=${encodeURIComponent(centerId)}`,
-      ],
+      [`/api/coordinators/center/${encodeURIComponent(centerId)}`],
       "coordinators"
     );
   }
 
   return requestFirstAvailable(["/api/coordinators"], "coordinators");
+}
+
+export async function fetchAllCenters() {
+  const response = await api.get("/api/centers");
+  return normalizeList(response.data);
+}
+
+export async function createCenter(payload) {
+  const response = await api.post("/api/centers", payload);
+  return response.data;
+}
+
+export async function createCoordinator(payload) {
+  const response = await api.post("/api/coordinators", payload);
+  return response.data;
+}
+
+// One page of students (admin view). Returns the rows and the total count from the Spring Page.
+export async function fetchStudentsPage(page = 0, size = 20) {
+  const response = await api.post("/api/students/filter", {}, { params: { page, size } });
+  const data = response.data;
+  return {
+    rows: normalizeList(data),
+    total: Number.isFinite(data?.totalElements) ? data.totalElements : normalizeList(data).length,
+    totalPages: data?.totalPages ?? 1,
+  };
+}
+
+export async function fetchCenterById(centerId) {
+  const response = await api.get(`/api/centers/${encodeURIComponent(centerId)}`);
+  return response.data;
+}
+
+// Students of one exam centre. The backend returns a Spring Page, so read every page.
+export async function fetchStudentsByCenter(centerId) {
+  const size = 100;
+  const students = [];
+  for (let page = 0; page < 50; page += 1) {
+    const response = await api.post("/api/students/filter", { centerId }, { params: { page, size } });
+    const data = response.data;
+    students.push(...normalizeList(data));
+    if (!data || Array.isArray(data) || data.last !== false) break;
+  }
+  return students;
 }
 
 export async function fetchStudents(query = {}) {
@@ -618,7 +557,7 @@ export async function fetchSlideBars() {
 }
 
 export async function fetchFAQs() {
-  const response = await api.get("https://shrishahuprabodhini.in/api/api2/faqs");
+  const response = await api.get("/api2/faqs");
   return normalizeList(response.data).map((faq, index) => ({
     id: faq?.id ?? index + 1,
     question: faq?.question ?? faq?.faqQuestion ?? faq?.title ?? faq?.questionText ?? "",
@@ -630,7 +569,7 @@ export async function fetchFAQs() {
 }
 
 export async function fetchExamSection() {
-  const response = await api.get("https://shrishahuprabodhini.in/api/api2/exam-section");
+  const response = await api.get("/api2/exam-section");
   const section = response?.data?.data ?? response?.data?.result ?? response?.data ?? null;
   if (!section || typeof section !== "object") return null;
 
@@ -820,17 +759,7 @@ function normalizeTestFeatures(series) {
 }
 
 export async function fetchTestSeries() {
-  const seriesList = await requestFirstAvailable([
-    "/api/api/test-series",
-    "/api/testSeries",
-    "/api/testseries",
-    "/api/api/test-series/all",
-    "/api/testSeries/all",
-    "/api/testseries/all",
-    "/api/api/test-series/list",
-    "/api/testSeries/list",
-    "/api/testseries/list",
-  ], "test series");
+  const seriesList = await requestFirstAvailable(["/api/api/test-series"], "test series");
 
   if (seriesList.length > 0) {
     return seriesList.map((series, index) => ({
@@ -862,12 +791,6 @@ export async function fetchTestSeries() {
 export async function fetchTestSeriesCategories() {
   const categories = await requestFirstAvailable([
     "/api/categories",
-    "/api/test-series/categories",
-    "/api/testSeries/categories",
-    "/api/testseries/categories",
-    "/api/api/categories",
-    "https://shrishahuprabodhini.in/api/api/categories",
-    "https://shrishahuprabodhini.in/api/categories",
   ], "test series categories");
 
   if (categories.length > 0) {
@@ -886,17 +809,7 @@ export async function fetchTestSeriesById(id) {
   let payload = null;
   let lastError = null;
 
-  const candidates = [
-    `/api/api/test-series/${id}`,
-    `/api/testSeries/${id}`,
-    `/api/testseries/${id}`,
-    `/api/api/test-series/get/${id}`,
-    `/api/testSeries/get/${id}`,
-    `/api/testseries/get/${id}`,
-    `/api/api/test-series/id/${id}`,
-    `/api/testSeries/id/${id}`,
-    `/api/testseries/id/${id}`,
-  ];
+  const candidates = [`/api/api/test-series/${id}`];
 
   for (const endpoint of candidates) {
     try {
@@ -1040,73 +953,6 @@ export async function fetchExams() {
   return LOCAL_EXAMS;
 }
 
-export async function fetchQuestionsByExamId(examId, { useLocalFallback = true } = {}) {
-  let questionLinks = [];
-  if (examId != null) {
-    try {
-      const linksResponse = await api.get(`/api/exams/${encodeURIComponent(examId)}/questions`);
-      questionLinks = normalizeList(linksResponse.data)
-        .filter((link) => link?.active !== false)
-        .sort((first, second) => Number(first?.sequence ?? 0) - Number(second?.sequence ?? 0));
-    } catch (error) {
-      console.warn("Could not load exam-linked live questions.", error?.message || error);
-    }
-  }
-
-  if (questionLinks.length > 0) {
-    const bankResponse = await api.get("/api/questions");
-    const questionBank = normalizeList(bankResponse.data);
-    const linkedQuestions = questionLinks.map((link, index) => {
-      const questionId = link?.questionId ?? link?.question_id ?? link?.question?.id ?? link?.question?.questionId;
-      const question = questionBank.find((candidate) => {
-        const candidateId = candidate?.questionId ?? candidate?.question_id ?? candidate?.id;
-        return questionId != null && candidateId != null && String(candidateId) === String(questionId);
-      });
-
-      if (!question) return null;
-      return {
-        ...question,
-        id: questionId,
-        questionId,
-        examId: link?.examId ?? link?.exam_id ?? examId,
-        sequence: link?.sequence ?? question?.sequence ?? index + 1,
-        marks: link?.marks ?? question?.marks,
-      };
-    });
-    const missingQuestionCount = linkedQuestions.filter((question) => question == null).length;
-    if (missingQuestionCount > 0) {
-      throw new Error(`The exam question list contains ${missingQuestionCount} question(s) missing from the question bank.`);
-    }
-
-    return linkedQuestions;
-  }
-
-  try {
-    const response = await api.get("/api/questions");
-    const questions = normalizeList(response.data);
-    const filteredQuestions = questions
-      .filter((question) => question?.active !== false)
-      .filter((question) => {
-        const questionExamId = question?.examId ?? question?.exam_id ?? question?.examID ?? question?.exam?.id ?? question?.exam?.examId ?? question?.exam?.exam_id;
-        return !examId || String(questionExamId ?? "") === String(examId);
-      })
-      .sort((first, second) => Number(first?.sequence ?? first?.questionSequence ?? first?.question_sequence ?? 0) - Number(second?.sequence ?? second?.questionSequence ?? second?.question_sequence ?? 0));
-
-    if (filteredQuestions.length > 0) {
-      return filteredQuestions;
-    }
-  } catch (error) {
-    console.warn(
-      useLocalFallback
-        ? "fetchQuestionsByExamId failed; using local fallback dataset."
-        : "Could not fetch live questions by exam ID.",
-      error?.message || error
-    );
-  }
-
-  return useLocalFallback ? getLocalQuestionsForExam(examId) : [];
-}
-
 function unwrapResponse(data) {
   return data?.data ?? data?.result ?? data;
 }
@@ -1163,11 +1009,12 @@ function normalizeAttemptTimingFields(value) {
 
 export async function startExamAttempt(examId, testSeriesId) {
   const startedAt = getIsoNow();
-  const params = { examId, startedAt };
+  // The backend reads only examId and testSeriesId (query params) and records its own start time.
+  const params = { examId };
   if (testSeriesId) params.testSeriesId = testSeriesId;
 
   try {
-    const response = await api.post("/api/exam-attempts/start", { examId, testSeriesId: testSeriesId ?? null, startedAt }, { params });
+    const response = await api.post("/api/exam-attempts/start", null, { params });
     const attempt = normalizeAttemptTimingFields(response.data);
     const attemptId = getAttemptId(attempt);
     if (!attemptId) throw new Error("The backend did not return an exam attempt ID.");
@@ -1179,16 +1026,10 @@ export async function startExamAttempt(examId, testSeriesId) {
   }
 }
 
+// Students only ever receive the questions of their own attempt (no answer key). Scoring is done by the server.
 export async function fetchAttemptQuestions(attemptId) {
-  try {
-    const response = await api.get(`/api/exam-attempts/${encodeURIComponent(attemptId)}/questions`);
-    return normalizeList(response.data);
-  } catch (error) {
-    const attempt = getLocalAttemptRecord(attemptId);
-    const examId = attempt?.examId;
-    if (!examId) return [];
-    return getLocalQuestionsForExam(examId);
-  }
+  const response = await api.get(`/api/exam-attempts/${encodeURIComponent(attemptId)}/questions`);
+  return normalizeList(response.data);
 }
 
 export async function saveAttemptAnswer(attemptId, answer) {
@@ -1222,15 +1063,6 @@ export async function fetchExamAttemptResult(attemptId) {
   try {
     const response = await api.get(`/api/exam-attempts/${encodeURIComponent(attemptId)}/result`);
     return normalizeAttemptTimingFields(response.data);
-  } catch (error) {
-    throw error;
-  }
-}
-
-export async function fetchStudentResultById(resultId) {
-  try {
-    const response = await api.get(`/api/results/${encodeURIComponent(resultId)}`);
-    return unwrapResponse(response.data);
   } catch (error) {
     throw error;
   }
@@ -1310,13 +1142,9 @@ export function getRememberedExamResults() {
 // Payments the backend has recorded for a student (GET /api/payments, PaymentResponse rows).
 export async function fetchStudentPayments(studentId) {
   if (!studentId) return [];
-  try {
-    const response = await api.get("/api/payments");
-    return normalizeList(response.data).filter((payment) => String(payment?.studentId ?? payment?.student_id) === String(studentId));
-  } catch (error) {
-    console.warn("fetchStudentPayments failed", error?.response?.status || error?.message);
-    return [];
-  }
+  // Student-scoped endpoint: the server returns only this student's payments.
+  const response = await api.get(`/api/payments/student/${encodeURIComponent(studentId)}`);
+  return normalizeList(response.data);
 }
 
 export async function fetchUserEbookPurchases(email) {
@@ -1447,7 +1275,7 @@ export async function fetchDownloads() {
 }
 
 export async function fetchResultsPdfs() {
-  const response = await api.get("/results-pdfs");
+  const response = await api.get("/api2/results-pdfs");
   return normalizeList(response.data).map((item, index) => ({
     id: item?.id ?? item?.resultsPdfId ?? index + 1,
     title: item?.title ?? item?.name ?? item?.pdfTitle ?? item?.fileName ?? `Results PDF ${index + 1}`,
@@ -1507,7 +1335,7 @@ export async function fetchAnswerKeys() {
 }
 
 export async function fetchStudentById(studentId) {
-  const response = await api.get(`${API_BASE_URL}/api/api/students/${encodeURIComponent(studentId)}`);
+  const response = await api.get(`/api/students/${encodeURIComponent(studentId)}`);
   const payload = response.data;
   return normalizeStudent(payload?.data ?? payload?.student ?? payload?.user ?? payload);
 }
@@ -1680,74 +1508,20 @@ export async function registerStudent(payload) {
   return response.data;
 }
 
-export async function loginUser(role, credentials) {
-  const roleEndpoint = `/api/auth/${role}/login`;
+export async function loginUser(credentials) {
+  // Single login endpoint for every role. The backend decides the role from the account.
+  const response = await api.post("/api/auth/login", credentials);
+  const payload = response?.data;
+  const headerToken =
+    response?.headers?.authorization ||
+    response?.headers?.Authorization ||
+    response?.headers?.get?.("authorization");
 
-  function includeHeaderToken(response) {
-    const payload = response?.data;
-    const headerToken =
-      response?.headers?.authorization ||
-      response?.headers?.Authorization ||
-      response?.headers?.get?.("authorization");
-
-    if (!headerToken || !payload || typeof payload !== "object") {
-      return payload;
-    }
-
-    if (payload.token || payload.accessToken || payload.access_token || payload.jwt) {
-      return payload;
-    }
-
-    return {
-      ...payload,
-      token: headerToken,
-    };
+  if (!headerToken || !payload || typeof payload !== "object" || payload.token || payload.accessToken || payload.access_token || payload.jwt) {
+    return payload;
   }
-  
-  try {
-    console.log("=== LOGIN ATTEMPT ===");
-    console.log("Endpoint:", roleEndpoint);
-    console.log("Role:", role);
-    console.log("Credentials:", credentials);
-    
-    const response = await api.post(roleEndpoint, credentials);
-    
-    console.log("=== LOGIN SUCCESS ===");
-    console.log("Full Response:", response);
-    console.log("Response Data:", response.data);
-    
-    return includeHeaderToken(response);
-  } catch (error) {
-    console.log("=== LOGIN FAILED ===");
-    console.log("Status:", error?.response?.status);
-    console.log("Data:", error?.response?.data);
-    
-    const errorData = error?.response?.data;
-    const errorText = typeof errorData === "string"
-      ? errorData
-      : JSON.stringify(errorData || "");
-    const roleEndpointUnavailable =
-      error?.response?.status === 404 ||
-      error?.response?.status === 401 ||
-      error?.response?.status === 500 && /static resource|not found|no route/i.test(errorText);
 
-    // Some deployments report a missing role route as HTTP 500 instead of 404.
-    if (roleEndpointUnavailable) {
-      try {
-        console.log("Trying generic endpoint: /auth/login");
-        const genericPayload = { role, ...credentials };
-        console.log("Generic payload:", genericPayload);
-        
-        const response = await api.post("/api/auth/login", genericPayload);
-        console.log("Generic endpoint success:", response.data);
-        return includeHeaderToken(response);
-      } catch (fallbackError) {
-        console.error("Generic endpoint also failed:", fallbackError?.response?.data);
-        throw fallbackError;
-      }
-    }
-    throw error;
-  }
+  return { ...payload, token: headerToken };
 }
 
 export async function requestPasswordOtp(identifier) {
@@ -1774,7 +1548,7 @@ export async function resetStudentPassword(identifier, newPassword) {
 }
 
 export async function getMyProfile() {
-  const response = await api.get(`${API_BASE_URL}/api/api/auth/me`);
+  const response = await api.get("/api/auth/me");
   const payload = response.data;
   return payload?.data ?? payload?.student ?? payload?.user ?? payload;
 }
@@ -1807,12 +1581,6 @@ export async function verifyRazorpayPayment({ orderId, paymentId, signature, ...
       paymentId,
       signature,
       ...metadata,
-    });
-
-    console.log("verifyRazorpayPayment - Response received:", {
-      status: response.status,
-      data: response.data,
-      headers: response.headers
     });
 
     const result = response.data;

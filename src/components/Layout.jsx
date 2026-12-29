@@ -1,12 +1,26 @@
-import React from "react";
+import React, { Suspense, useEffect, useState } from "react";
 import { Outlet, useLocation } from "react-router-dom";
-import { useEffect } from "react";
 import Navbar from "./Navbar.jsx";
 import Footer from "./Footer.jsx";
 import FloatingActions from "./FloatingActions.jsx";
 
+function RouteFallback() {
+  return (
+    <div className="flex min-h-[50vh] items-center justify-center" role="status" aria-label="Loading">
+      <div className="h-10 w-10 animate-spin rounded-full border-4 border-gold/30 border-t-gold" />
+    </div>
+  );
+}
+
+// Tells the layout that the lazily loaded page is on screen, so the scroll-reveal setup can run on its content.
+function RouteReady({ onReady }) {
+  useEffect(() => { onReady(); }, []);
+  return null;
+}
+
 export default function Layout() {
   const location = useLocation();
+  const [pageReadyTick, setPageReadyTick] = useState(0);
   useEffect(() => {
     window.scrollTo(0, 0);
   }, [location.pathname]);
@@ -35,14 +49,17 @@ export default function Layout() {
 
     revealItems.forEach((item) => observer.observe(item));
     return () => observer.disconnect();
-  }, [location.pathname]);
+  }, [location.pathname, pageReadyTick]);
 
   return (
     <div className="min-h-screen flex flex-col">
       <Navbar />
       <div aria-hidden="true" className="h-16 md:h-[92px] xl:h-[108px]" />
       <main key={location.pathname} className="flex-1 page-transition">
-        <Outlet />
+        <Suspense fallback={<RouteFallback />}>
+          <Outlet />
+          <RouteReady onReady={() => setPageReadyTick((tick) => tick + 1)} />
+        </Suspense>
       </main>
       {location.pathname !== "/login" && <Footer />}
       <FloatingActions />

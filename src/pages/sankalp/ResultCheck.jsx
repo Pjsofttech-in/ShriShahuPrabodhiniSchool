@@ -1,8 +1,8 @@
-import React, { useState } from "react";
-import { Search, FileText, LayoutGrid, NotebookPen, FileCheck2, ScrollText } from "lucide-react";
+import React from "react";
+import { FileText, LayoutGrid, NotebookPen, FileCheck2, ScrollText } from "lucide-react";
 import { Link } from "react-router-dom";
 import PageHeader from "../../components/PageHeader.jsx";
-import { studentsData } from "../../data/studentsData.js";
+import { useAuth } from "../../context/AuthContext.jsx";
 
 const quickLinks = [
   { label: "Pages", to: "/sankalp/exam-information", icon: LayoutGrid },
@@ -14,35 +14,9 @@ const quickLinks = [
 ];
 
 export default function ResultCheck() {
-  const [rollNo, setRollNo] = useState("");
-  const [result, setResult] = useState(null);
-  const [searched, setSearched] = useState(false);
-
-  function getPerformanceStatus(percentage) {
-    if (!Number.isFinite(percentage)) return "Performance unavailable";
-    if (percentage > 80) return "Best Performance";
-    if (percentage >= 50) return "Good Performance";
-    if (percentage >= 35) return "Average Performance";
-    return "Needs Improvement";
-  }
-
-  function handleSearch(e) {
-    e.preventDefault();
-    setSearched(true);
-    const student = studentsData.find((s) => s.rollNo.toLowerCase() === rollNo.trim().toLowerCase());
-    if (student) {
-      const marks = 70 + (student.rollNo.charCodeAt(student.rollNo.length - 1) % 30);
-      const status = marks >= 35 ? "Pass" : "Fail";
-      setResult({
-        ...student,
-        marks,
-        status,
-        performanceStatus: getPerformanceStatus(marks),
-      });
-    } else {
-      setResult(null);
-    }
-  }
+  const { user } = useAuth();
+  const isStudent = user?.role === "student";
+  const target = "/student/profile";
 
   return (
     <div>
@@ -68,36 +42,19 @@ export default function ResultCheck() {
           </div>
 
           <div className="rounded-[26px] border border-black/5 bg-white p-4 shadow-[0_14px_40px_rgba(11,37,69,0.06)] md:p-6">
-            <form onSubmit={handleSearch} className="mb-8 rounded-2xl border border-slate-200 bg-slate-50 p-5">
-              <label className="mb-2 block text-sm font-semibold text-navy">Enter Your Roll Number</label>
-              <div className="flex flex-col gap-3 sm:flex-row">
-                <input
-                  className="input-field flex-1"
-                  placeholder="e.g. SSP2026-0001"
-                  value={rollNo}
-                  onChange={(e) => setRollNo(e.target.value)}
-                  required
-                />
-                <button className="btn-primary shrink-0"><Search size={16} /> Check</button>
-              </div>
-              <p className="mt-2 text-xs text-muted">Try SSP2026-0001 or SSP2026-0002 (demo data)</p>
-            </form>
-
-            {searched && result && (
-              <div className="rounded-2xl border border-l-4 border-gold bg-slate-50 p-6">
-                <h3 className="mb-4 text-lg font-bold text-navy">{result.name}</h3>
-                <dl className="space-y-2 text-sm">
-                  <div className="flex justify-between"><dt className="text-muted">Roll No.</dt><dd className="font-mono font-bold">{result.rollNo}</dd></div>
-                  <div className="flex justify-between"><dt className="text-muted">Class</dt><dd className="font-bold">{result.class}</dd></div>
-                  <div className="flex justify-between"><dt className="text-muted">Marks Obtained</dt><dd className="font-bold">{result.marks}</dd></div>
-                  <div className="flex justify-between"><dt className="text-muted">Status</dt><dd className={`font-bold ${result.status === "Pass" ? "text-green-600" : "text-red-600"}`}>{result.status}</dd></div>
-                  <div className="flex justify-between"><dt className="text-muted">Performance</dt><dd className="font-bold text-amber-700">{result.performanceStatus}</dd></div>
-                </dl>
-              </div>
-            )}
-            {searched && !result && (
-              <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center text-muted">No record found for this roll number.</div>
-            )}
+            <div className="rounded-2xl border border-slate-200 bg-slate-50 p-6 text-center">
+              <h3 className="mb-2 text-lg font-bold text-navy">Check your result</h3>
+              <p className="mb-5 text-sm text-muted">
+                {isStudent
+                  ? "Your exam results are available under “My Result” in your student dashboard."
+                  : "Please log in to view your result. Results are shown only to the student who took the exam."}
+              </p>
+              {isStudent ? (
+                <Link to={target} className="btn-primary inline-flex"><FileCheck2 size={16} /> Open My Results</Link>
+              ) : (
+                <Link to="/login" state={{ next: target }} className="btn-primary inline-flex"><FileCheck2 size={16} /> Login to View Result</Link>
+              )}
+            </div>
           </div>
         </div>
       </section>

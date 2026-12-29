@@ -92,9 +92,8 @@ export default function Ebook() {
   const purchaseInFlightRef = useRef(false);
 
   const studentId = user?.id ?? user?.studentId ?? user?.student?.id ?? user?.userId;
-  const authToken = sessionStorage.getItem("ssp_token") || localStorage.getItem("ssp_token");
-  const isDemoUser = String(user?.id ?? user?.studentId ?? user?.student?.id ?? "") === "demo-student";
-  const isAuthenticatedStudent = Boolean(user && String(user.role || "").toLowerCase() === "student" && studentId && authToken && !isDemoUser);
+  const authToken = sessionStorage.getItem("ssp_token");
+  const isAuthenticatedStudent = Boolean(user && String(user.role || "").toLowerCase() === "student" && studentId && authToken);
 
   useEffect(() => {
     Promise.all([fetchEbookMaterials(), fetchEbookCategories(), fetchEbookSubcategories()])

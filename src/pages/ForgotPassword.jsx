@@ -69,8 +69,8 @@ export default function ForgotPassword() {
   async function changePassword(event) {
     event.preventDefault();
     clearFeedback();
-    if (newPassword.length < 6) {
-      setError("Password must be at least 6 characters long.");
+    if (newPassword.length < 8) {
+      setError("Password must be at least 8 characters long.");
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -166,11 +166,11 @@ export default function ForgotPassword() {
                 <form onSubmit={changePassword} className="space-y-5">
                   <div>
                     <label className="label-field">New password</label>
-                    <input required minLength={6} type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="input-field" />
+                    <input required minLength={8} type="password" value={newPassword} onChange={(event) => setNewPassword(event.target.value)} className="input-field" />
                   </div>
                   <div>
                     <label className="label-field">Confirm new password</label>
-                    <input required minLength={6} type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="input-field" />
+                    <input required minLength={8} type="password" value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} className="input-field" />
                   </div>
                   <button disabled={busy} className="btn-primary w-full justify-center disabled:cursor-not-allowed disabled:opacity-60">{busy ? "Updating password..." : "Reset Password"}</button>
                 </form>
