@@ -1,6 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Award, CalendarClock, CheckCircle2, CircleX, Clock3, Download, Eye, FileDown, Gauge, LoaderCircle, Medal, Trophy, UserRound, X } from "lucide-react";
-// import { jsPDF } from "jspdf";
+import { Award, CheckCircle2, CircleX, Clock3, Download, Eye, FileDown, Gauge, LoaderCircle, Medal, Trophy, UserRound, X } from "lucide-react";
 
 function formatDuration(seconds) {
   if (seconds == null || seconds === "") return "-";
@@ -18,7 +17,8 @@ function formatDateTime(value) {
   return Number.isNaN(date.getTime()) ? String(value) : date.toLocaleString(undefined, { day: "2-digit", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" });
 }
 
-function createStudentPdf(row, title) {
+async function createStudentPdf(row, title) {
+  const { jsPDF } = await import("jspdf");
   const pdf = new jsPDF({ unit: "mm", format: "a4" });
   const width = pdf.internal.pageSize.getWidth();
   pdf.setFillColor(23, 59, 95);
@@ -70,22 +70,38 @@ function createStudentPdf(row, title) {
   return pdf;
 }
 
-function downloadStudentPdf(row, title) {
-  const pdf = createStudentPdf(row, title);
+async function downloadStudentPdf(row, title) {
+  const pdf = await createStudentPdf(row, title);
   pdf.save(`leaderboard-${String(row.studentId).replace(/[^a-z0-9]/gi, "-")}.pdf`);
 }
 
-function previewStudentPdf(row, title) {
-  const pdf = createStudentPdf(row, title);
-  const previewWindow = window.open(URL.createObjectURL(pdf.output("blob")), "_blank", "noopener,noreferrer");
-  if (!previewWindow) return;
+async function previewStudentPdf(row, title) {
+  const previewWindow = window.open("", "_blank");
+  if (!previewWindow) throw new Error("Unable to open the PDF preview.");
   previewWindow.opener = null;
+  try {
+    const pdf = await createStudentPdf(row, title);
+    previewWindow.location.href = URL.createObjectURL(pdf.output("blob"));
+  } catch (error) {
+    previewWindow.close();
+    throw error;
+  }
 }
 
 export default function LeaderboardModal({ open, title, subtitle, fetchRows, onClose }) {
   const [rows, setRows] = useState([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [pdfError, setPdfError] = useState("");
+
+  async function handlePdfAction(action) {
+    setPdfError("");
+    try {
+      await action();
+    } catch {
+      setPdfError("Unable to generate PDF. Please try again.");
+    }
+  }
 
   useEffect(() => {
     if (!open) return;
@@ -103,7 +119,8 @@ export default function LeaderboardModal({ open, title, subtitle, fetchRows, onC
     return () => { active = false; };
   }, [open, fetchRows]);
 
-  function downloadLeaderboard() {
+  async function downloadLeaderboard() {
+    const { jsPDF } = await import("jspdf");
     const pdf = new jsPDF({ unit: "mm", format: "a4" });
     const width = pdf.internal.pageSize.getWidth();
     const height = pdf.internal.pageSize.getHeight();
@@ -158,13 +175,14 @@ export default function LeaderboardModal({ open, title, subtitle, fetchRows, onC
       <section className="w-full max-w-6xl overflow-hidden rounded-2xl bg-[#fffdf8] shadow-2xl">
         <header className="flex items-start justify-between gap-4 bg-[#173b5f] px-4 py-4 text-white sm:px-6">
           <div><div className="flex items-center gap-2 text-[#f8d77e]"><Trophy size={18} /><span className="text-[10px] font-bold uppercase tracking-[0.2em]">Live rankings</span></div><h2 className="mt-1 text-xl font-bold sm:text-2xl">{title}</h2>{subtitle && <p className="mt-1 text-xs text-white/70">{subtitle}</p>}</div>
-          <div className="flex shrink-0 items-center gap-2"><button type="button" onClick={downloadLeaderboard} disabled={!rows.length} className="inline-flex items-center gap-1.5 rounded-lg bg-[#f3b93d] px-3 py-2 text-xs font-bold text-[#173b5f] shadow-[0_8px_18px_rgba(243,185,61,0.2)] transition hover:-translate-y-0.5 hover:bg-[#ffd978] disabled:cursor-not-allowed disabled:opacity-50" title="Download leaderboard"><FileDown size={14} /> <span className="hidden sm:inline">Download leaderboard</span></button><button type="button" onClick={onClose} className="rounded-lg border border-white/25 p-2 text-white transition hover:bg-white/10" aria-label="Close leaderboard"><X size={17} /></button></div>
+          <div className="flex shrink-0 items-center gap-2"><button type="button" onClick={() => handlePdfAction(downloadLeaderboard)} disabled={!rows.length} className="inline-flex items-center gap-1.5 rounded-lg bg-[#f3b93d] px-3 py-2 text-xs font-bold text-[#173b5f] shadow-[0_8px_18px_rgba(243,185,61,0.2)] transition hover:-translate-y-0.5 hover:bg-[#ffd978] disabled:cursor-not-allowed disabled:opacity-50" title="Download leaderboard"><FileDown size={14} /> <span className="hidden sm:inline">Download leaderboard</span></button><button type="button" onClick={onClose} className="rounded-lg border border-white/25 p-2 text-white transition hover:bg-white/10" aria-label="Close leaderboard"><X size={17} /></button></div>
         </header>
         <div className="max-h-[72vh] overflow-auto p-3 sm:p-5">
+          {pdfError && <p role="alert" className="mb-3 rounded-lg border border-red-200 bg-red-50 p-3 text-sm text-red-700">{pdfError}</p>}
           {loading && <div className="flex justify-center gap-2 py-16 text-sm text-slate-500"><LoaderCircle size={20} className="animate-spin text-[#e86516]" /> Loading live leaderboard...</div>}
           {!loading && error && <div className="rounded-xl border border-red-200 bg-red-50 p-6 text-center text-sm text-red-700">{error}</div>}
           {!loading && !error && !rows.length && <div className="py-16 text-center text-sm text-slate-500">No leaderboard entries are available yet.</div>}
-          {!loading && !error && rows.length > 0 && <div className="overflow-x-auto rounded-2xl border border-[#eadfce] shadow-[0_10px_26px_rgba(23,59,95,0.06)]"><table className="min-w-[920px] w-full text-left text-xs"><thead className="bg-[linear-gradient(110deg,#fff0df_0%,#fff8ed_100%)] text-[10px] uppercase tracking-wider text-[#9a4a18]"><tr><th className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><Medal size={13} /> Rank</span></th><th className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><UserRound size={13} /> Student</span></th><th className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><Gauge size={13} /> Score</span></th><th className="px-4 py-3">Percentage</th><th className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} /> Correct</span></th><th className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><CircleX size={13} /> Incorrect</span></th><th className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><Clock3 size={13} /> Duration</span></th><th className="px-4 py-3 text-right"><span className="inline-flex items-center gap-1.5"><Award size={13} /> Result</span></th></tr></thead><tbody>{rows.map((row, index) => <tr key={`${row.studentId}-${index}`} className={`border-t border-[#f1e4d5] transition hover:bg-[#fff8ed] ${index < 3 ? "bg-[#fffaf0]" : "bg-white"}`}><td className="px-4 py-3"><span className={`inline-flex h-8 w-8 items-center justify-center rounded-full font-bold shadow-sm ${index === 0 ? "bg-[#f3b93d] text-white" : index === 1 ? "bg-slate-300 text-slate-700" : index === 2 ? "bg-[#d58a5b] text-white" : "bg-slate-100 text-slate-600"}`}>#{row.rank}</span></td><td className="px-4 py-3"><div className="font-bold text-[#173b5f]">{row.studentName}</div><div className="mt-0.5 text-[10px] text-slate-500">ID: {row.studentId}</div></td><td className="px-4 py-3 font-bold text-[#173b5f]">{row.obtainedMarks} / {row.totalMarks}</td><td className="px-4 py-3 font-bold text-[#e86516]">{row.percentage}%</td><td className="px-4 py-3 text-emerald-700">{row.correctQuestions}</td><td className="px-4 py-3 text-red-600">{row.incorrectQuestions}</td><td className="px-4 py-3 text-slate-600">{formatDuration(row.timeTakenSeconds)}</td><td className="px-4 py-3 text-right"><div className="inline-flex items-center gap-1"><button type="button" onClick={() => previewStudentPdf(row, title)} className="inline-flex items-center justify-center rounded-lg border border-[#f3bd63] bg-white p-2 text-[#e86516] transition hover:-translate-y-0.5 hover:bg-[#fff0df]" title="View student result PDF" aria-label={`View ${row.studentName} result PDF`}><Eye size={14} /></button><button type="button" onClick={() => downloadStudentPdf(row, title)} className="inline-flex items-center gap-1 rounded-lg border border-[#f3bd63] bg-white px-2.5 py-1.5 font-semibold text-[#e86516] transition hover:-translate-y-0.5 hover:bg-[#fff0df]" title="Download student result"><Download size={13} /> <span className="hidden xl:inline">PDF</span></button></div></td></tr>)}</tbody></table></div>}
+          {!loading && !error && rows.length > 0 && <div className="overflow-x-auto rounded-2xl border border-[#eadfce] shadow-[0_10px_26px_rgba(23,59,95,0.06)]"><table className="min-w-[920px] w-full text-left text-xs"><thead className="bg-[linear-gradient(110deg,#fff0df_0%,#fff8ed_100%)] text-[10px] uppercase tracking-wider text-[#9a4a18]"><tr><th className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><Medal size={13} /> Rank</span></th><th className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><UserRound size={13} /> Student</span></th><th className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><Gauge size={13} /> Score</span></th><th className="px-4 py-3">Percentage</th><th className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><CheckCircle2 size={13} /> Correct</span></th><th className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><CircleX size={13} /> Incorrect</span></th><th className="px-4 py-3"><span className="inline-flex items-center gap-1.5"><Clock3 size={13} /> Duration</span></th><th className="px-4 py-3 text-right"><span className="inline-flex items-center gap-1.5"><Award size={13} /> Result</span></th></tr></thead><tbody>{rows.map((row, index) => <tr key={`${row.studentId}-${index}`} className={`border-t border-[#f1e4d5] transition hover:bg-[#fff8ed] ${index < 3 ? "bg-[#fffaf0]" : "bg-white"}`}><td className="px-4 py-3"><span className={`inline-flex h-8 w-8 items-center justify-center rounded-full font-bold shadow-sm ${index === 0 ? "bg-[#f3b93d] text-white" : index === 1 ? "bg-slate-300 text-slate-700" : index === 2 ? "bg-[#d58a5b] text-white" : "bg-slate-100 text-slate-600"}`}>#{row.rank}</span></td><td className="px-4 py-3"><div className="font-bold text-[#173b5f]">{row.studentName}</div><div className="mt-0.5 text-[10px] text-slate-500">ID: {row.studentId}</div></td><td className="px-4 py-3 font-bold text-[#173b5f]">{row.obtainedMarks} / {row.totalMarks}</td><td className="px-4 py-3 font-bold text-[#e86516]">{row.percentage}%</td><td className="px-4 py-3 text-emerald-700">{row.correctQuestions}</td><td className="px-4 py-3 text-red-600">{row.incorrectQuestions}</td><td className="px-4 py-3 text-slate-600">{formatDuration(row.timeTakenSeconds)}</td><td className="px-4 py-3 text-right"><div className="inline-flex items-center gap-1"><button type="button" onClick={() => handlePdfAction(() => previewStudentPdf(row, title))} className="inline-flex items-center justify-center rounded-lg border border-[#f3bd63] bg-white p-2 text-[#e86516] transition hover:-translate-y-0.5 hover:bg-[#fff0df]" title="View student result PDF" aria-label={`View ${row.studentName} result PDF`}><Eye size={14} /></button><button type="button" onClick={() => handlePdfAction(() => downloadStudentPdf(row, title))} className="inline-flex items-center gap-1 rounded-lg border border-[#f3bd63] bg-white px-2.5 py-1.5 font-semibold text-[#e86516] transition hover:-translate-y-0.5 hover:bg-[#fff0df]" title="Download student result"><Download size={13} /> <span className="hidden xl:inline">PDF</span></button></div></td></tr>)}</tbody></table></div>}
         </div>
       </section>
     </div>
