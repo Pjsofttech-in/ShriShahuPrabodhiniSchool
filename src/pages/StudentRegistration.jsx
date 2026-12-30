@@ -5,7 +5,6 @@ import {
   fetchCenters,
   fetchCoordinators,
   fetchDistricts,
-  fetchSchools,
   fetchTalukas,
   registerStudent,
 } from "../services/backendService.js";
@@ -250,7 +249,7 @@ export default function StudentRegistration() {
       fatherName: form.fatherName,
       lastName: form.lastName,
       mobile: form.mobile,
-      email: form.email.trim() || null,
+      email: form.email.trim(),
       password: form.password,
       gender: form.gender,
       studentClass: form.class,
@@ -287,6 +286,7 @@ export default function StudentRegistration() {
 
     if (!form.name.trim()) return setError("Please enter the student's name.");
     if (!/^[0-9]{10}$/.test(form.mobile.trim())) return setError("Please enter a valid 10-digit mobile number.");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) return setError("Please enter a valid email address.");
     if (!form.districtId) return setError("Please select a District.");
     if (!form.talukaId) return setError("Please select a Taluka.");
     if (!form.schoolName.trim()) return setError("Please enter your School Name.");
@@ -294,7 +294,7 @@ export default function StudentRegistration() {
     if (form.examMode === "offline" && !form.centerId) return setError("Please select an Exam Center.");
     if (form.examMode === "offline" && !form.coordinatorId) return setError("Please select a Co-ordinator assigned to your center.");
     if (!form.password) return setError("Please enter a password.");
-    if (form.password.length < 6) return setError("Password must be at least 6 characters long.");
+    if (form.password.length < 8) return setError("Password must be at least 8 characters long.");
     if (form.password !== form.confirmPassword) return setError("Password and Confirm Password do not match.");
     if (!acceptedTerms) return setError("Please agree to the Terms and Conditions before registering.");
 
@@ -321,11 +321,14 @@ export default function StudentRegistration() {
           <div className="card p-8 text-center border-t-4 border-gold">
             <CheckCircle2 className="text-green-600 mx-auto mb-4" size={48} />
             <h2 className="font-display font-bold text-navy text-2xl mb-2">You're Registered!</h2>
-            <p className="text-muted mb-6">Save these credentials — you'll need them to log in and check your result.</p>
+            <p className="text-muted mb-6">Use your mobile number or email with the password you chose to log in and see your exams and results.</p>
             <div className="bg-cream rounded-xl p-6 text-left space-y-3">
-              <CredRow label="Student Name" value={registered.name || registered.studentName} />
-              <CredRow label="Roll Number" value={registered.rollNo} mono />
-              <CredRow label="Login Password" value={registered.password} mono />
+              <CredRow label="Student Name" value={registered.studentName || registered.name || form.name} />
+              {(registered.id ?? registered.studentId) && <CredRow label="Student ID" value={registered.id ?? registered.studentId} mono />}
+              <CredRow label="Login Mobile" value={registered.mobile || form.mobile} mono />
+              <CredRow label="Login Email" value={registered.email || form.email} mono />
+              <CredRow label="Password" value="The password you chose while registering" />
+              {registered.rollNo && <CredRow label="Roll Number" value={registered.rollNo} mono />}
               {registered.paymentId && <CredRow label="Payment ID" value={registered.paymentId} mono small />}
               <CredRow label="Amount Paid" value={registered.amount ? `₹${registered.amount}` : "No payment required"} />
             </div>
@@ -364,7 +367,7 @@ export default function StudentRegistration() {
             </Field>
             <Field label="Password">
               <div className="relative">
-                <input required type={showPassword ? "text" : "password"} minLength={6} placeholder="Password" className="input-field pr-10" value={form.password} onChange={(e) => update("password", e.target.value)} />
+                <input required type={showPassword ? "text" : "password"} minLength={8} placeholder="Password" className="input-field pr-10" value={form.password} onChange={(e) => update("password", e.target.value)} />
                 <button type="button" onClick={() => setShowPassword((visible) => !visible)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-navy" aria-label={showPassword ? "Hide password" : "Show password"}>
                   {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
@@ -372,14 +375,14 @@ export default function StudentRegistration() {
             </Field>
             <Field label="Confirm Password">
               <div className="relative">
-                <input required type={showConfirmPassword ? "text" : "password"} minLength={6} placeholder="Confirm Password" className="input-field pr-10" value={form.confirmPassword} onChange={(e) => update("confirmPassword", e.target.value)} />
+                <input required type={showConfirmPassword ? "text" : "password"} minLength={8} placeholder="Confirm Password" className="input-field pr-10" value={form.confirmPassword} onChange={(e) => update("confirmPassword", e.target.value)} />
                 <button type="button" onClick={() => setShowConfirmPassword((visible) => !visible)} className="absolute right-3 top-1/2 -translate-y-1/2 text-muted hover:text-navy" aria-label={showConfirmPassword ? "Hide confirm password" : "Show confirm password"}>
                   {showConfirmPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>
             </Field>
             <Field label="Email">
-              <input type="email" className="input-field" value={form.email} onChange={(e) => update("email", e.target.value)} placeholder="Email (Optional)" />
+              <input required type="email" className="input-field" value={form.email} onChange={(e) => update("email", e.target.value)} placeholder="Email" />
             </Field>
             <Field label="Gender">
               <select required className="input-field" value={form.gender} onChange={(e) => update("gender", e.target.value)}>

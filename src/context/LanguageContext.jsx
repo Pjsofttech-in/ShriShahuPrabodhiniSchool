@@ -3,6 +3,8 @@ import { createContext, useContext, useEffect, useState } from "react";
 const translations = {
   en: {
     "nav.home": "Home",
+    "notFound.title": "Page not found",
+    "notFound.body": "The page you are looking for does not exist or may have been moved.",
     "nav.sankalp": "Maha Talent",
     "nav.courses": "Courses",
     "nav.mentors": "Mentors",
@@ -60,6 +62,8 @@ const translations = {
   },
   mr: {
     "nav.home": "मुख्य पान",
+    "notFound.title": "पृष्ठ सापडले नाही",
+    "notFound.body": "तुम्ही शोधत असलेले पृष्ठ अस्तित्वात नाही किंवा हलवले गेले असावे.",
     "nav.sankalp": "महा टॅलेन्ट",
     "nav.courses": "कोर्स/अभ्यास",
     "nav.mentors": "मार्गदर्शक",

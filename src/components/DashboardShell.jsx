@@ -3,7 +3,7 @@ import { LogOut, User } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext.jsx";
 
-export default function DashboardShell({ title, roleLabel, tabs, activeTab, onTabChange, children }) {
+export default function DashboardShell({ roleLabel, tabs, activeTab, onTabChange, children }) {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
 

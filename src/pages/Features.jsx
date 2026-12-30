@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowUpRight, BookOpen, GraduationCap, ImageOff, LoaderCircle, Quote, Search, Sparkles, Users, X } from "lucide-react";
+import { ArrowUpRight, BookOpen, GraduationCap, ImageOff, LoaderCircle, Quote, Search, Sparkles, X } from "lucide-react";
 import PageHeader from "../components/PageHeader.jsx";
 import { fetchMentors } from "../services/backendService.js";
 import { API_BASE_URL } from "../utils/api.js";
@@ -10,6 +10,26 @@ function resolveImageUrl(image) {
   if (!image) return fallbackImage;
   if (/^(https?:|data:|blob:)/i.test(image)) return image;
   return `${API_BASE_URL.replace(/\/+$/, "")}/${String(image).replace(/^\/+/, "")}`;
+}
+
+function MentorPanel({ mentor, onOpen, featured = false, index = 0 }) {
+  const image = resolveImageUrl(mentor.image);
+
+  return <article className="content-reveal group grid h-full min-h-[24rem] cursor-pointer grid-cols-1 overflow-hidden rounded-[26px] border border-[#eadfce] bg-[#fffaf0] shadow-[0_18px_45px_rgba(23,59,95,0.10)] transition duration-500 hover:-translate-y-2 hover:border-[#e86516]/45 hover:shadow-[0_26px_58px_rgba(237,90,0,0.20)] sm:grid-cols-[0.42fr_0.58fr]" style={{ animationDelay: `${index * 80}ms` }} role="button" tabIndex="0" onClick={() => onOpen(mentor)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(mentor); } }}>
+    <div className="relative min-h-[15rem] overflow-hidden bg-[#f3e5d6] sm:min-h-full">
+      {image ? <img src={image} alt={mentor.name} onError={(event) => { event.currentTarget.src = fallbackImage; }} className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center text-[#b8752b]"><ImageOff size={46} /></div>}
+      <div className="absolute inset-0 bg-gradient-to-t from-[#7d3b20]/55 via-transparent to-transparent transition-opacity duration-500 group-hover:opacity-75" />
+      <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full border border-[#e7a064]/70 bg-[#fffdf8]/90 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#e86516] shadow-sm transition duration-300 group-hover:-translate-y-0.5"><Sparkles size={12} /> {featured ? "Featured mentor" : "Mentor profile"}</span>
+    </div>
+    <div className="relative flex min-h-full flex-col justify-start p-5 pb-3 text-[#18282d] sm:p-7 sm:pb-3">
+      <Quote className="absolute right-5 top-5 text-[#e9a064]/55 transition duration-500 group-hover:rotate-6 group-hover:scale-110 group-hover:text-[#e86516]/70" size={42} strokeWidth={1.2} />
+      <p className="relative text-[10px] font-bold uppercase tracking-[0.18em] text-[#e86516]">{mentor.subject || mentor.designation || "Academic guidance"}</p>
+      <h2 className="relative mt-3 font-display text-xl font-bold leading-tight text-[#18282d] sm:text-2xl">{mentor.name}</h2>
+      {mentor.description && <p className="mt-4 min-h-[7rem] line-clamp-5 max-w-2xl font-display text-lg font-bold leading-8 text-[#d2763d] transition-colors duration-300 group-hover:text-[#e86516]">{mentor.description}</p>}
+      {(mentor.qualification || mentor.experience) && <div className="mt-5 grid gap-2 border-t border-[#eadfce] pt-4 text-xs text-[#607276] sm:grid-cols-2">{mentor.qualification && <span className="flex items-start gap-2"><BookOpen size={15} className="mt-0.5 shrink-0 text-[#d87838]" />{mentor.qualification}</span>}{mentor.experience && <span className="flex items-start gap-2"><GraduationCap size={15} className="mt-0.5 shrink-0 text-[#d87838]" />{mentor.experience}</span>}</div>}
+      <div className="mt-auto flex justify-end border-t border-[#eadfce] pt-4"><ArrowUpRight aria-label={`View ${mentor.name} profile`} size={18} className="text-[#b05b25] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></div>
+    </div>
+  </article>;
 }
 
 export default function Features() {
@@ -39,26 +59,6 @@ export default function Features() {
 
   const filteredMentors = mentors.filter((mentor) => [mentor.name, mentor.designation, mentor.subject, mentor.qualification, mentor.description].join(" ").toLowerCase().includes(query.trim().toLowerCase()));
 
-  function MentorPanel({ mentor, featured = false, index = 0 }) {
-    const image = resolveImageUrl(mentor.image);
-
-    return <article className="content-reveal group grid h-full min-h-[24rem] cursor-pointer grid-cols-1 overflow-hidden rounded-[26px] border border-[#eadfce] bg-[#fffaf0] shadow-[0_18px_45px_rgba(23,59,95,0.10)] transition duration-500 hover:-translate-y-2 hover:border-[#e86516]/45 hover:shadow-[0_26px_58px_rgba(237,90,0,0.20)] sm:grid-cols-[0.42fr_0.58fr]" style={{ animationDelay: `${index * 80}ms` }} role="button" tabIndex="0" onClick={() => onOpen(mentor)} onKeyDown={(event) => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); onOpen(mentor); } }}>
-      <div className="relative min-h-[15rem] overflow-hidden bg-[#f3e5d6] sm:min-h-full">
-        {image ? <img src={image} alt={mentor.name} onError={(event) => { event.currentTarget.src = fallbackImage; }} className="h-full w-full object-cover object-top transition duration-700 group-hover:scale-105" /> : <div className="flex h-full items-center justify-center text-[#b8752b]"><ImageOff size={46} /></div>}
-        <div className="absolute inset-0 bg-gradient-to-t from-[#7d3b20]/55 via-transparent to-transparent transition-opacity duration-500 group-hover:opacity-75" />
-        <span className="absolute left-4 top-4 inline-flex items-center gap-2 rounded-full border border-[#e7a064]/70 bg-[#fffdf8]/90 px-3 py-1.5 text-[10px] font-bold uppercase tracking-[0.16em] text-[#e86516] shadow-sm transition duration-300 group-hover:-translate-y-0.5"><Sparkles size={12} /> {featured ? "Featured mentor" : "Mentor profile"}</span>
-      </div>
-      <div className="relative flex min-h-full flex-col justify-start p-5 pb-3 text-[#18282d] sm:p-7 sm:pb-3">
-        <Quote className="absolute right-5 top-5 text-[#e9a064]/55 transition duration-500 group-hover:rotate-6 group-hover:scale-110 group-hover:text-[#e86516]/70" size={42} strokeWidth={1.2} />
-        <p className="relative text-[10px] font-bold uppercase tracking-[0.18em] text-[#e86516]">{mentor.subject || mentor.designation || "Academic guidance"}</p>
-        <h2 className="relative mt-3 font-display text-xl font-bold leading-tight text-[#18282d] sm:text-2xl">{mentor.name}</h2>
-        {mentor.description && <p className="mt-4 min-h-[7rem] line-clamp-5 max-w-2xl font-display text-lg font-bold leading-8 text-[#d2763d] transition-colors duration-300 group-hover:text-[#e86516]">{mentor.description}</p>}
-        {(mentor.qualification || mentor.experience) && <div className="mt-5 grid gap-2 border-t border-[#eadfce] pt-4 text-xs text-[#607276] sm:grid-cols-2">{mentor.qualification && <span className="flex items-start gap-2"><BookOpen size={15} className="mt-0.5 shrink-0 text-[#d87838]" />{mentor.qualification}</span>}{mentor.experience && <span className="flex items-start gap-2"><GraduationCap size={15} className="mt-0.5 shrink-0 text-[#d87838]" />{mentor.experience}</span>}</div>}
-        <div className="mt-auto flex justify-end border-t border-[#eadfce] pt-4"><ArrowUpRight aria-label={`View ${mentor.name} profile`} size={18} className="text-[#b05b25] transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5" /></div>
-      </div>
-    </article>;
-  }
-
   return (
     <div className="bg-[#f3f6f6]">
       <PageHeader title="Our Mentors" crumb="Mentors" />
@@ -75,7 +75,7 @@ export default function Features() {
             <div className="rounded-[28px] bg-white py-16 text-center text-muted shadow-[0_18px_45px_rgba(23,59,95,0.08)]">No mentors match your search.</div>
           ) : (
             <>
-              <div className="grid items-stretch gap-5 md:grid-cols-2">{filteredMentors.map((mentor, index) => <MentorPanel key={mentor.id} mentor={mentor} index={index} onOpen={setSelectedMentor} />)}</div>
+              <div className="grid items-stretch gap-5 md:grid-cols-2">{filteredMentors.map((mentor, index) => <MentorPanel key={mentor.id} mentor={mentor} featured={false} index={index} onOpen={setSelectedMentor} />)}</div>
             </>
           )}
         </div>

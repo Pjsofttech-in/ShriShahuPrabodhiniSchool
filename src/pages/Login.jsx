@@ -78,6 +78,7 @@ export default function Login() {
               <button type="submit" className="login-submit flex w-full items-center justify-center gap-2 rounded-xl bg-[#ed5a00] py-3.5 text-[15px] font-semibold text-white shadow-[0_12px_24px_rgba(237,90,0,0.22)] transition-all duration-300 hover:-translate-y-0.5 hover:bg-[#c94c00] hover:shadow-[0_16px_30px_rgba(237,90,0,0.28)]">Login as Student <ArrowRight size={17} /></button>
               <p className="mt-4 text-center text-[13px] text-gray-600">New student? <Link to="/register" className="font-semibold text-[#8B1E3F] transition-colors duration-300 hover:text-[#F07A24]">Register here</Link></p>
               <p className="mt-3 text-center text-[13px]"><Link to="/forgot-password" className="inline-flex items-center gap-1 font-semibold text-[#e85d04] transition-colors duration-300 hover:text-[#8B1E3F]">Forgot password? <ArrowRight size={13} /></Link></p>
+              <p className="mt-3 text-center text-[12px] text-slate-400">Admin or coordinator? <Link to="/staff-login" className="font-semibold text-[#173b5f] hover:text-[#e85d04]">Staff login</Link></p>
               <div className="mt-3 flex items-center justify-center gap-1.5 border-t border-slate-100 pt-3 text-[11px] font-medium text-slate-400"><ShieldCheck size={13} className="text-[#ed5a00]" /> Secure student sign in</div>
             </form>
           </div>

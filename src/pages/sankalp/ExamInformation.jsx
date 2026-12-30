@@ -111,9 +111,8 @@ export default function ExamInformation() {
                 View exam details <ArrowRight size={16} />
               </a>
             </div>
-            <dl className="mt-9 grid max-w-2xl grid-cols-1 gap-4 border-t border-white/25 pt-5 sm:grid-cols-3 sm:gap-6">
+            <dl className="mt-9 grid max-w-2xl grid-cols-1 gap-4 border-t border-white/25 pt-5 sm:grid-cols-2 sm:gap-6">
               <div><dt className="text-xs text-white/65">Eligible classes</dt><dd className="mt-1 text-sm font-bold text-white">{liveExamInfo.eligibleClasses || "All students"}</dd></div>
-              <div><dt className="text-xs text-white/65">Exam date</dt><dd className="mt-1 text-sm font-bold text-white">{formatExamInfoDate(liveExamInfo.examDate)}</dd></div>
               <div><dt className="text-xs text-white/65">Registration fee</dt><dd className="mt-1 text-sm font-bold text-white">{liveExamInfo.fee != null ? `₹${liveExamInfo.fee}` : "See exam details"}</dd></div>
             </dl>
           </div>

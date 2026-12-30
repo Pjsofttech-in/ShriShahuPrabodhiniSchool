@@ -1,83 +1,82 @@
-# Shri Shahu Prabodhini — Sankalp Online Exam Website
+# Shri Shahu Prabodhini — Sankalp Online Exam Website (User Side)
 
-A React (Vite) website for Shri Shahu Prabodhini school, built around the **Sankalp Online
-Scholarship Exam** with 3 role-based logins (Admin / Coordinator / Student), a student
-registration flow with **Razorpay** payment integration, and all the pages/menus requested.
+React (Vite) front end for Shri Shahu Prabodhini School. It contains the public website, the
+**Sankalp online scholarship exam** (registration, test series, e-books, exam player, results) and the
+Student, Coordinator and Admin dashboards. All data comes from the Spring Boot backend; there is no
+dummy login and no built-in demo data for accounts, exams or results.
 
 ## 1. Run it locally
 
 ```bash
 npm install
-npm run dev
-```
-Then open the printed local URL (usually http://localhost:5173).
-
-To build for hosting:
-```bash
-npm run build       # outputs to /dist — upload this folder to any static host
+npm run dev        # http://localhost:5173
+npm run build      # production build in /dist
+npm run preview    # serve the production build
 ```
 
-## 2. Production configuration
+There are no test or lint scripts yet.
 
-The production client points to `https://shrishahuprabodhini.in/api` and uses the live
-Razorpay Key ID from `.env.production`. The client calls these backend endpoints during
-registration:
+## 2. Configuration (`.env`, `.env.development`, `.env.production`)
 
-- `POST /api/payments/create-order`
-- `POST /api/payments/verify`
-- `POST /api/students`
-
-Configure the matching Razorpay **Key ID** and **Key Secret** in the backend deployment.
-The Key Secret must never be added to a `VITE_` variable, committed to this repository, or
-sent to the browser. The backend must verify the Razorpay signature before allowing the
-student record to be saved.
-
-## 3. Where things live
-
-| What | File |
+| Variable | Purpose |
 |---|---|
-| All text/content (slider, courses, toppers, gallery, faculty, testimonials, exam info, syllabus) | `src/data/siteData.js` |
-| Centers (Form 1) + Districts/Talukas | `src/data/centersData.js` |
-| Coordinators (Form 3), linked to a Center | `src/data/coordinatorsData.js` |
-| Students (Form 4 registrations) | `src/data/studentsData.js` |
-| Dummy login logic (3 roles) | `src/context/AuthContext.jsx` |
-| Razorpay helper | `src/utils/razorpay.js` |
-| Navbar menu structure | `src/components/Navbar.jsx` |
-| All routes | `src/App.jsx` |
+| `VITE_API_BASE_URL` | Backend base URL |
+| `VITE_API_PREFIX` | Optional. Path put between the base URL and `/api/...`. Default is `/api`, which gives `<base>/api/api/...` (the current production proxy layout). Set it to an empty value to call `<base>/api/...` on a backend running directly, for example `http://localhost:8080`. |
+| `VITE_RAZORPAY_KEY_ID` | Public Razorpay key id. The key secret stays on the backend only. |
+| `VITE_DYNAMIC_PROFILE_URL` | Host used to load the dynamic site profile |
+| `VITE_WHATSAPP_NUMBER` | Optional WhatsApp number for the floating button |
 
-Everything is **dummy data in plain JS files** — swap these for real API calls later without
-touching the UI components.
+Anything in a `VITE_` variable is copied into the public JavaScript bundle. Never put passwords, tokens or
+secrets there. `.env.local` and `.env.*.local` are git-ignored for personal overrides.
 
-## 4. Demo login credentials
+## 3. Sign-in and roles
 
-| Role | ID | Password |
+| Page | Who | Opens |
 |---|---|---|
-| Admin | `admin` | `admin@123` |
-| Coordinator | `coordinator1` | `coord@123` |
-| Student | `SSP2026-0001` | `ssp0001` |
+| `/login` | Students (mobile number or e-mail + password) | `/student/profile` |
+| `/staff-login` | Administrators and exam-centre coordinators | `/admin/dashboard` or `/coordinator/dashboard` |
 
-New students get a fresh Roll No. + password automatically at the end of registration.
+- Both pages use `POST /api/auth/login`; the backend decides the role. A staff account on the student page (or the
+  reverse) is rejected with a clear message.
+- The JWT is kept only in `sessionStorage` (`ssp_token`). The saved user (`ssp_user`) never contains the token.
+  A saved session whose token has expired is dropped automatically.
+- `ProtectedRoute` guards `/student/*`, `/exam/*`, `/coordinator/*` and `/admin/*`. Unauthenticated visitors are sent to
+  the matching login page.
+- Exam questions are fetched without an answer key. The player sends the chosen option letter (A to D) and the server
+  returns the score. Nothing is graded in the browser.
 
-## 5. How Center ↔ Coordinator ↔ Student are linked
+## 4. Project structure
 
-- Each **Center** (Form 1) belongs to a District + Taluka.
-- Each **Coordinator** (Form 3) is allocated to exactly one Center.
-- On the **Student Registration Form**, the student picks District → Taluka → Exam Center,
-  and the Co-ordinator dropdown automatically filters to only the coordinators allocated to
-  that center. Admin can add more Centers/Coordinators from the Admin Dashboard → Settings.
+| What | Where |
+|---|---|
+| Routes (pages are loaded lazily, unknown URLs show the 404 page) | `src/App.jsx`, `src/pages/NotFound.jsx`, `src/utils/lazyPage.js` |
+| Page chrome (navbar, footer, floating buttons) | `src/components/Layout.jsx`, `Navbar.jsx`, `Footer.jsx` |
+| All backend calls and response normalisation | `src/services/backendService.js` |
+| Axios client, token handling, URL prefix | `src/utils/api.js` |
+| User-friendly API error messages | `src/utils/apiErrors.js` |
+| Login state and session | `src/context/AuthContext.jsx` |
+| Language (English / Marathi) | `src/context/LanguageContext.jsx` |
+| Static site content (courses, FAQs fallback, text) | `src/data/siteData.js` |
+| Razorpay helper | `src/utils/razorpay.js` |
+| Dashboards | `src/pages/dashboards/` |
+| Exam, test series, e-book, result pages | `src/pages/sankalp/` |
 
-## 6. Pages included
+Reuse `backendService.js` and `api.js` instead of calling the API directly from a page.
 
-Home (10-module layout), Sankalp Online Exam (Exam Information, Syllabus, Answer Key, Result
-Check, Results PDF), Courses, Awards, Toppers, Gallery, Faculties, Testimonials, About Us,
-Vision & Mission (Director's Message), Contact Us, Download, Privacy Policy, Refund Policy,
-Login (3 roles), Student Registration, and Admin/Coordinator/Student dashboards.
+## 5. Backend contract
 
-## 7. Notes for the developer taking this further
+The front end expects, among other things:
 
-- Icons: `lucide-react`. Routing: `react-router-dom`. Styling: Tailwind CSS.
-- Replace Unsplash placeholder images in `src/data/siteData.js` with real school photos.
-- Replace the Google Maps embed URL in `siteData.js` (`mapEmbed`) with your actual school's
-  embed link from Google Maps → Share → Embed a map.
-- For production, move all "dummy data" writes (Admin adding a Center/Coordinator, Student
-  registering) to real backend API calls + a database.
+- `POST /api/auth/login` returning `userId, fullName, email, mobile, role, token` plus `studentId` (students) or
+  `coordinatorId` and `centerId` (coordinators). `GET /api/auth/me` returns the same profile without the token.
+- `GET /api/payments/student/{studentId}` for a student's payment history.
+- `POST /api/students/filter` (page and size as query parameters) for the coordinator and admin student lists.
+- Public read access to the e-book catalogue, categories and leaderboards.
+
+See the Backend Developer Handbook shared with the backend team for the full list.
+
+## 6. Notes
+
+- Icons come from `lucide-react`. Routing is `react-router-dom`. Styling is Tailwind CSS plus shared classes in
+  `src/index.css`.
+- On every push to `main`, `.github/workflows/deploy.yml` runs `npm ci` and `npm run build`, then uploads the `dist` folder to the server and reloads Nginx. Nginx must serve `index.html` for unknown paths so deep links and the 404 page work.
