@@ -14,6 +14,13 @@ function isReadableMessage(message) {
   return Boolean(message) && message.length <= 200 && !TECHNICAL_MESSAGE.test(message);
 }
 
+export function getReadableBackendMessage(error, fallback) {
+  if (error?.response?.status >= 500) return fallback;
+
+  const message = getBackendMessage(error);
+  return isReadableMessage(message) ? message : fallback;
+}
+
 export function getApiErrorMessage(error, fallback = "Something went wrong. Please try again.") {
   const status = error?.response?.status;
 

@@ -1,6 +1,7 @@
 import React, { createContext, useContext, useState } from "react";
 import { loginUser, getMyProfile, clearExamBrowserCache } from "../services/backendService.js";
 import { hasActiveSession, setAuthToken } from "../utils/api.js";
+import { getReadableBackendMessage } from "../utils/apiErrors.js";
 
 const AuthContext = createContext(null);
 
@@ -87,10 +88,9 @@ export function AuthProvider({ children }) {
       saveUser(enriched);
       return { ...persisted, user: enriched };
     } catch (error) {
-      const data = error?.response?.data;
-      const backendMessage = typeof data === "string" ? data : data?.message || data?.error;
+      const fallback = "Invalid credentials. Please check your details and try again.";
       const message = error?.response
-        ? backendMessage || "Invalid credentials. Please check your details and try again."
+        ? getReadableBackendMessage(error, fallback)
         : "Unable to reach the server. Please check your connection and try again.";
       return { success: false, message };
     }
