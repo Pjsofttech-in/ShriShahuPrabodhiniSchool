@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   GraduationCap, Target, MapPin, FileCheck2, ArrowRight, ArrowUpRight, CalendarDays, X,
-  Quote, MapPinned, ImageOff, BookOpen, Zap, Globe, CheckCircle, Award,
+  Quote, ImageOff, BookOpen, Zap, Globe, CheckCircle, Award,
   BadgeCheck, Medal, Trophy, LoaderCircle, Coins, ChevronLeft, ChevronRight, Search, Sparkles, Users,
 } from "lucide-react";
 import ImageSlider from "../components/ImageSlider.jsx";
@@ -10,7 +10,7 @@ import CourseCard from "../components/CourseCard.jsx";
 import GalleryLightbox from "../components/GalleryLightbox.jsx";
 import { useLanguage } from "../context/LanguageContext.jsx";
 import {
-  sliderSlides, featureCounts, schoolFeatures, examInfo, schoolInfo,
+  sliderSlides, featureCounts, schoolFeatures, examInfo,
 } from "../data/siteData.js";
 import {
   fetchCourses, fetchFaculties, fetchGallery, fetchTestimonials,
@@ -61,11 +61,11 @@ function Counter({ value, suffix }) {
           started.current = true;
           const duration = 1400;
           const start = performance.now();
-          function tick(now) {
+          const tick = (now) => {
             const progress = Math.min((now - start) / duration, 1);
             setCount(Math.floor(progress * value));
             if (progress < 1) requestAnimationFrame(tick);
-          }
+          };
           requestAnimationFrame(tick);
         }
       },
@@ -95,7 +95,6 @@ function SectionHeading({
   eyebrow,
   title,
   desc,
-  center,
   titleClassName = "",
   eyebrowClassName = "",
   descClassName = "",
@@ -330,7 +329,7 @@ export default function Home() {
       <section className="relative overflow-hidden bg-cream py-8 md:py-12">
         <div className="absolute right-0 top-0 h-72 w-72 translate-x-1/3 -translate-y-1/3 rounded-full bg-gold/10" />
         <div className="container-app relative">
-          <SectionHeading title="Awards & Recognition" center />
+          <SectionHeading title="Awards & Recognition" />
           {awardsLoading && <div className="flex items-center justify-center gap-3 py-12 text-muted"><LoaderCircle className="animate-spin text-gold" size={24} /> Loading recognitions...</div>}
           {!awardsLoading && awards.length === 0 && <p className="py-8 text-center text-muted">No recognitions have been published yet.</p>}
           {!awardsLoading && awards.length > 0 && <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-4">
@@ -361,7 +360,6 @@ export default function Home() {
         <div className="container-app">
           <SectionHeading
             title="Built For Better Outcomes"
-            center
           />
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-5 mb-16 max-w-sm sm:max-w-none lg:max-w-6xl mx-auto">
             {schoolFeatures.map((f, idx) => {
@@ -405,7 +403,6 @@ export default function Home() {
     {/* Center Heading */}
     <SectionHeading
       title="Our Courses"
-      center
     />
 
     {/* <div className="mx-auto mb-8 flex max-w-3xl items-center justify-center gap-2 text-center text-sm text-muted">
@@ -530,7 +527,6 @@ export default function Home() {
     {/* Center Heading */}
     <SectionHeading
       title="Our Faculty"
-      center
     />
 
     {/* Faculties Grid */}

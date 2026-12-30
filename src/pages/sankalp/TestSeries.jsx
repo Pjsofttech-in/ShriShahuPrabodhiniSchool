@@ -122,7 +122,6 @@ export default function TestSeries() {
     const query = activeFilter.toLowerCase();
 
     return series.filter((item) => {
-      const haystack = [item.title, item.subject, item.description].join(" ").toLowerCase();
       if (query === "all") return true;
       const category = categories.find((item) => item.name.toLowerCase() === query);
       if (!category) return String(item.category || "").toLowerCase() === query;

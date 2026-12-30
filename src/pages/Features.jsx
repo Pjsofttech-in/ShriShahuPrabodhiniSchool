@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { ArrowUpRight, BookOpen, GraduationCap, ImageOff, LoaderCircle, Quote, Search, Sparkles, Users, X } from "lucide-react";
+import { ArrowUpRight, BookOpen, GraduationCap, ImageOff, LoaderCircle, Quote, Search, Sparkles, X } from "lucide-react";
 import PageHeader from "../components/PageHeader.jsx";
 import { fetchMentors } from "../services/backendService.js";
 import { API_BASE_URL } from "../utils/api.js";

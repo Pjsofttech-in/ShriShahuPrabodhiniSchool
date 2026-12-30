@@ -163,21 +163,6 @@ const LOCAL_EXAMS = LOCAL_TEST_SERIES.flatMap((series) =>
   }))
 );
 
-function readLocalStorageObject(key, fallback = {}) {
-  try {
-    const raw = sessionStorage.getItem(key);
-    if (!raw) return fallback;
-    const parsed = JSON.parse(raw);
-    return parsed && typeof parsed === "object" ? parsed : fallback;
-  } catch {
-    return fallback;
-  }
-}
-
-function writeLocalStorageObject(key, value) {
-  sessionStorage.setItem(key, JSON.stringify(value));
-}
-
 function getLocalTestSeriesFallback() {
   return LOCAL_TEST_SERIES.map((series) => ({
     id: series.id,
@@ -207,25 +192,6 @@ function getLocalTestSeriesFallback() {
       testSeriesId: exam.testSeriesId,
     })),
   }));
-}
-
-function getLocalExamFallbackById(id) {
-  const exam = LOCAL_EXAMS.find((entry) => String(entry.id) === String(id));
-  return exam ? {
-    id: exam.id,
-    name: exam.name,
-    examName: exam.name,
-    image: exam.image,
-    totalMarks: exam.totalMarks,
-    totalQuestions: exam.totalQuestions,
-    duration: exam.duration,
-    maxAttempts: 1,
-    startTime: "",
-    endTime: "",
-    testSeriesId: exam.testSeriesId,
-    active: exam.active !== false,
-    downloadTestPaper: false,
-  } : null;
 }
 
 function getLocalSeriesFallbackById(id) {
@@ -1013,17 +979,13 @@ export async function startExamAttempt(examId, testSeriesId) {
   const params = { examId };
   if (testSeriesId) params.testSeriesId = testSeriesId;
 
-  try {
-    const response = await api.post("/api/exam-attempts/start", null, { params });
-    const attempt = normalizeAttemptTimingFields(response.data);
-    const attemptId = getAttemptId(attempt);
-    if (!attemptId) throw new Error("The backend did not return an exam attempt ID.");
-    const confirmedStartedAt = attempt.startedAt ?? startedAt;
-    rememberExamStartedAt(attemptId, confirmedStartedAt);
-    return { ...attempt, attemptId, startedAt: confirmedStartedAt };
-  } catch (error) {
-    throw error;
-  }
+  const response = await api.post("/api/exam-attempts/start", null, { params });
+  const attempt = normalizeAttemptTimingFields(response.data);
+  const attemptId = getAttemptId(attempt);
+  if (!attemptId) throw new Error("The backend did not return an exam attempt ID.");
+  const confirmedStartedAt = attempt.startedAt ?? startedAt;
+  rememberExamStartedAt(attemptId, confirmedStartedAt);
+  return { ...attempt, attemptId, startedAt: confirmedStartedAt };
 }
 
 // Students only ever receive the questions of their own attempt (no answer key). Scoring is done by the server.
@@ -1033,39 +995,27 @@ export async function fetchAttemptQuestions(attemptId) {
 }
 
 export async function saveAttemptAnswer(attemptId, answer) {
-  try {
-    const response = await api.post(
-      `/api/exam-attempts/${encodeURIComponent(attemptId)}/answers`,
-      answer
-    );
-    return response.data;
-  } catch (error) {
-    throw error;
-  }
+  const response = await api.post(
+    `/api/exam-attempts/${encodeURIComponent(attemptId)}/answers`,
+    answer
+  );
+  return response.data;
 }
 
 export async function submitExamAttempt(attemptId) {
   const submittedAt = getIsoNow();
 
-  try {
-    const response = await api.post(
-      `/api/exam-attempts/${encodeURIComponent(attemptId)}/submit`,
-      { attemptId, submittedAt, finishedAt: submittedAt, status: "SUBMITTED" }
-    );
-    rememberExamSubmittedAt(attemptId, submittedAt);
-    return normalizeAttemptTimingFields(response.data);
-  } catch (error) {
-    throw error;
-  }
+  const response = await api.post(
+    `/api/exam-attempts/${encodeURIComponent(attemptId)}/submit`,
+    { attemptId, submittedAt, finishedAt: submittedAt, status: "SUBMITTED" }
+  );
+  rememberExamSubmittedAt(attemptId, submittedAt);
+  return normalizeAttemptTimingFields(response.data);
 }
 
 export async function fetchExamAttemptResult(attemptId) {
-  try {
-    const response = await api.get(`/api/exam-attempts/${encodeURIComponent(attemptId)}/result`);
-    return normalizeAttemptTimingFields(response.data);
-  } catch (error) {
-    throw error;
-  }
+  const response = await api.get(`/api/exam-attempts/${encodeURIComponent(attemptId)}/result`);
+  return normalizeAttemptTimingFields(response.data);
 }
 
 export function getRememberedAttemptIds() {
@@ -1175,7 +1125,7 @@ export async function addUserEbookPurchase({ email, materialId, paidAmount }) {
 }
 
 // Fetch the complete result history for the authenticated student.
-export async function fetchStudentResults(studentId, profile = null) {
+export async function fetchStudentResults(studentId) {
   if (!studentId) return [];
   const id = encodeURIComponent(studentId);
   let listedResults = [];

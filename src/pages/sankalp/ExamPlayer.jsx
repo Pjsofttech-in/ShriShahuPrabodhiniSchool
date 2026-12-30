@@ -49,7 +49,7 @@ function answerOptionIndex(value, options) {
   const exactIndex = options.findIndex((option) => String(option).trim().toLowerCase() === normalizedValue);
   if (exactIndex >= 0) return exactIndex;
   if (/^[a-d]$/i.test(normalizedValue)) return normalizedValue.toUpperCase().charCodeAt(0) - 65;
-  const labeledOption = normalizedValue.match(/^([a-d])[).:\-]\s*/i);
+  const labeledOption = normalizedValue.match(/^([a-d])[).:-]\s*/i);
   if (labeledOption) return labeledOption[1].toUpperCase().charCodeAt(0) - 65;
   if (/^\d+$/.test(normalizedValue)) {
     const index = Number(normalizedValue);
@@ -83,7 +83,6 @@ export default function ExamPlayer() {
   // UI state for single-question navigation
   const [currentIndex, setCurrentIndex] = useState(0);
   const [marked, setMarked] = useState({});
-  const [detailedResults, setDetailedResults] = useState(null);
   const [submitConfirmOpen, setSubmitConfirmOpen] = useState(false);
   const [resultTab, setResultTab] = useState("summary");
 
@@ -453,7 +452,6 @@ export default function ExamPlayer() {
         ...getRememberedExamTimestamps(attemptId),
         studentId: finalResult.studentId ?? user?.studentId ?? user?.id,
       });
-      setDetailedResults(questionResults);
       setResultTab("summary");
       try { await refreshProfile(); } catch (e) { /* ignore */ }
     } catch (err) {
@@ -512,10 +510,6 @@ export default function ExamPlayer() {
     if (i < 0) i = 0;
     if (i >= questions.length) i = questions.length - 1;
     setCurrentIndex(i);
-  }
-
-  function toggleMark(qid) {
-    setMarked((m) => ({ ...m, [qid]: !m[qid] }));
   }
 
   function nextQuestion() { gotoQuestion(currentIndex + 1); }

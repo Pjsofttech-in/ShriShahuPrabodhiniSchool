@@ -113,15 +113,6 @@ function findQuestionList(payload) {
   ].filter((items) => Array.isArray(items) && items.length > 0))[0] || null;
 }
 
-function getQuestionId(question) {
-  return question?.questionId ?? question?.question_id ?? question?.question?.id ?? question?.question?.questionId ?? question?.id ?? null;
-}
-
-function getQuestionText(question) {
-  const questionData = question?.question && typeof question.question === "object" ? question.question : question;
-  return question?.questionText ?? question?.question_text ?? question?.text ?? (typeof question?.question === "string" ? question.question : null) ?? questionData?.questionText ?? questionData?.text ?? questionData?.question ?? "";
-}
-
 function getQuestionOptions(question) {
   const questionData = question?.question && typeof question.question === "object" ? question.question : question;
   let options = question?.options ?? question?.choices ?? question?.optionList ?? questionData?.options ?? [
@@ -148,7 +139,7 @@ function answerOptionIndex(value, options) {
   const exactIndex = options.findIndex((option) => String(option).trim().toLowerCase() === normalizedValue);
   if (exactIndex >= 0) return exactIndex;
   if (/^[a-d]$/i.test(normalizedValue)) return normalizedValue.toUpperCase().charCodeAt(0) - 65;
-  const labeledOption = normalizedValue.match(/^([a-d])[).:\-]\s*/i);
+  const labeledOption = normalizedValue.match(/^([a-d])[).:-]\s*/i);
   if (labeledOption) return labeledOption[1].toUpperCase().charCodeAt(0) - 65;
   if (/^\d+$/.test(normalizedValue)) {
     const index = Number(normalizedValue);
@@ -219,11 +210,8 @@ async function enrichAttemptWithQuestions(attempt) {
   const attemptId = attempt?.attemptId ?? attempt?.attempt_id ?? attempt?.id ?? attempt?.resultId;
   let enrichedAttempt = { ...attempt, ...(attempt?.data ?? {}), attemptId };
   const rememberedTimestamps = getRememberedExamTimestamps(attemptId);
-  if (!getResultTimestamp(enrichedAttempt, "started", false) && rememberedTimestamps.startedAt) enrichedAttempt.startedAt = rememberedTimestamps.startedAt;
-  if (!getResultTimestamp(enrichedAttempt, "submitted", false) && rememberedTimestamps.submittedAt) enrichedAttempt.submittedAt = rememberedTimestamps.submittedAt;
-  const result = enrichedAttempt.result ?? enrichedAttempt;
-  const answerRows = findQuestionList(result);
-
+  if (!getResultTimestamp(enrichedAttempt, "started") && rememberedTimestamps.startedAt) enrichedAttempt.startedAt = rememberedTimestamps.startedAt;
+  if (!getResultTimestamp(enrichedAttempt, "submitted") && rememberedTimestamps.submittedAt) enrichedAttempt.submittedAt = rememberedTimestamps.submittedAt;
   const questions = findQuestionList(enrichedAttempt.result ?? enrichedAttempt);
   return questions?.length ? applyCalculatedScore(enrichedAttempt, questions) : enrichedAttempt;
 }
@@ -364,7 +352,7 @@ function getPaymentHistory(student, localPayments) {
   });
 }
 
-function getResultTimestamp(result, type, includeMetadataFallback = true) {
+function getResultTimestamp(result, type) {
   const explicitKeys = type === "started"
     ? ["startedAt", "started_at", "startTime", "start_time", "startedOn", "started_on", "startedDate", "startedDateTime", "started_date_time", "startDate", "start_date", "startDateTime", "start_date_time", "start_datetime", "dateStarted", "date_started", "startTimestamp", "start_timestamp", "attemptStartedAt", "attempt_started_at", "attemptStartTime", "attempt_start_time", "attemptStartDate", "attemptStartDateTime", "attempt_start_date_time", "actualStartTime", "examStartedAt", "exam_started_at", "timeStarted", "time_started"]
     : ["submittedAt", "submitted_at", "submitTime", "submit_time", "submittedTime", "submitted_time", "submitDateTime", "submit_date_time", "submitted_date_time", "submittedOn", "submitted_on", "submittedDate", "submittedDateTime", "submitDate", "submit_date", "dateSubmitted", "date_submitted", "submissionTime", "submission_time", "submissionDateTime", "attemptSubmittedAt", "attempt_submitted_at", "attemptSubmitTime", "attempt_submit_time", "attemptEndDateTime", "attempt_end_date_time", "completedAt", "completed_at", "completedOn", "completed_on", "completedDate", "completedDateTime", "completed_date", "completed_date_time", "dateCompleted", "date_completed", "completionTime", "completionDate", "endTime", "end_time", "endDate", "endDateTime", "end_date_time", "finishTime", "finishedAt", "finished_at"];
@@ -449,7 +437,6 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
   const [showAttemptModal, setShowAttemptModal] = useState(false);
   const [attemptModalView, setAttemptModalView] = useState("summary");
   const [certificatePreviewUrl, setCertificatePreviewUrl] = useState("");
-  const [certificateFileName, setCertificateFileName] = useState("performance-certificate.pdf");
   const [showCertificatePreview, setShowCertificatePreview] = useState(false);
   const [testSeries, setTestSeries] = useState([]);
   const [ebooks, setEbooks] = useState([]);
@@ -567,7 +554,7 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
           setResults([]);
           return;
         }
-        const persistedResults = await fetchStudentResults(String(studentId), student);
+        const persistedResults = await fetchStudentResults(String(studentId));
         const resultStudentId = persistedResults.find((result) => result?.studentId)?.studentId;
         if (resultStudentId && String(resultStudentId) !== String(student.id ?? student.studentId)) {
           const resultStudent = await fetchStudentById(resultStudentId).catch(() => null);
@@ -643,7 +630,6 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
     if (hiddenProfileKeys.has(key) || value == null || value === "" || typeof value === "object") return false;
     return !["id", "studentId", "name", "studentName", "lastName", "fatherName", "gender", "dateOfBirth", "rollNo", "roll_number", "rollNumber", "email", "mobile", "mobileNo", "phone", "address", "village", "state", "pincode", "pinCode", "zipCode", "studentClass", "class", "className", "medium", "school", "schoolName", "instituteName", "district", "districtName", "districtId", "taluka", "talukaName", "talukaId", "centerId", "examCenterId", "centerName", "coordinatorId", "coordinatorName", "active", "paymentStatus", "payment_status", "paymentDone", "isPaymentDone", "paymentId", "payment_id", "razorpayPaymentId", "paymentMode", "amount", "registrationFee", "paymentAmount", "createdAt", "updatedAt"].includes(key);
   });
-  const marks = 70 + (String(rollNo).charCodeAt(String(rollNo).length - 1 || 0) % 30);
   const displayName = [student.studentName || student.name, student.lastName].filter(Boolean).join(" ") || "Student";
   const profileInitials = displayName.split(" ").filter(Boolean).slice(0, 2).map((part) => part[0]).join("").toUpperCase();
   const completedResults = results.filter((result) => {
@@ -681,7 +667,6 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
     const summary = getAttemptSummary(attempt);
     const studentName = metadata.studentName ?? metadata.name ?? student?.studentName ?? student?.name ?? "Student";
     const studentClass = metadata.studentClass ?? metadata.class ?? student?.studentClass ?? student?.class ?? "—";
-    const examName = metadata.examName ?? metadata.exam_name ?? metadata.exam?.name ?? metadata.title ?? "Sankalp Scholarship Exam";
     const percentage = summary.percentage ?? 0;
     const issuedDate = new Date().toLocaleDateString("en-IN", {
       day: "2-digit",
@@ -692,7 +677,6 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
     const width = pdf.internal.pageSize.getWidth();
     const height = pdf.internal.pageSize.getHeight();
     const orange = [233, 108, 24];
-    const orangeDark = [204, 72, 16];
     const cream = [246, 241, 234];
     const navy = [21, 54, 91];
 
@@ -784,7 +768,6 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
     try {
       const { url, fileName } = await generatePerformanceCertificateDocument(attempt);
       setCertificatePreviewUrl(url);
-      setCertificateFileName(fileName);
       setShowCertificatePreview(true);
     } catch (error) {
       console.error("Unable to generate certificate preview.", error);
@@ -929,7 +912,7 @@ export default function StudentDashboard({ defaultTab = "profile" }) {
       pdf.setFont("helvetica", "normal");
       pdf.setFontSize(8.5);
       let bodyY = cursorY + 13;
-      bodyLines.slice(1).forEach((line, lineIndex) => {
+      bodyLines.slice(1).forEach((line) => {
         const isStudent = line.startsWith("Student answer:");
         const isCorrectAnswer = line.startsWith("Correct answer:");
         pdf.setTextColor(isStudent && !isCorrect ? 185 : isCorrectAnswer || (isStudent && isCorrect) ? 5 : 71, isStudent && !isCorrect ? 28 : isCorrectAnswer || (isStudent && isCorrect) ? 150 : 85, isCorrectAnswer || (isStudent && isCorrect) ? 105 : 105);

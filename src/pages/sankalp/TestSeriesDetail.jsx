@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from "react";
-import { Link, useParams, useNavigate, useLocation } from "react-router-dom";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import { ArrowDownToLine, LoaderCircle, Trophy } from "lucide-react";
 import PageHeader from "../../components/PageHeader.jsx";
 import LeaderboardModal from "../../components/LeaderboardModal.jsx";
@@ -55,13 +55,7 @@ export default function TestSeriesDetail() {
   }, [id]);
  
   const navigate = useNavigate();
-  const location = useLocation();
   const { user } = useAuth();
-
-  // Helper: when user not logged in -> send to login page and preserve next destination
-  function redirectToLogin(next) {
-    navigate('/login', { state: { from: location.pathname, next }, replace: true });
-  }
 
   function handleBuySeries() {
     if (isFreeSeries) {
