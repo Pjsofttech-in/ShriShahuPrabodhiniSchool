@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useState } from "react";
-import { loginUser, getMyProfile } from "../services/backendService.js";
+import { loginUser, getMyProfile, clearExamBrowserCache } from "../services/backendService.js";
 import { hasActiveSession, setAuthToken } from "../utils/api.js";
 
 const AuthContext = createContext(null);
@@ -121,6 +121,7 @@ export function AuthProvider({ children }) {
     setUser(null);
     sessionStorage.removeItem("ssp_user");
     sessionStorage.removeItem("ssp_demo_mode");
+    clearExamBrowserCache();
   }
 
   return (

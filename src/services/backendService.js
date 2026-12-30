@@ -1076,6 +1076,14 @@ export function getRememberedAttemptIds() {
   return [...ids];
 }
 
+export function clearExamBrowserCache() {
+  for (const storage of [localStorage, sessionStorage]) {
+    for (const key of ["ssp_attempt_ids", "ssp_attempt_results", ATTEMPT_TIMESTAMPS_KEY]) {
+      try { storage.removeItem(key); } catch { /* storage unavailable */ }
+    }
+  }
+}
+
 export function rememberExamAttempt(attemptId, startedAt = new Date().toISOString()) {
   if (!attemptId) return;
   const saved = getRememberedAttemptIds();
@@ -1122,7 +1130,7 @@ export function rememberExamSubmittedAt(attemptId, submittedAt = new Date().toIS
 }
 
 export function rememberExamResult(result) {
-  if (!result?.attemptId) return;
+  if (!result?.attemptId || result.studentId == null) return;
   const saved = getRememberedExamResults();
   const attemptId = String(result.attemptId);
   const results = [result, ...saved.filter((item) => String(item?.attemptId) !== attemptId)].slice(0, 50);
@@ -1185,11 +1193,12 @@ export async function fetchStudentResults(studentId, profile = null) {
   const listedAttemptIds = new Set(listedResults.map((item) => String(item?.attemptId ?? item?.attempt_id ?? "")));
   const extraResults = (await Promise.all(getRememberedAttemptIds()
     .filter((attemptId) => !listedAttemptIds.has(attemptId) && !attemptId.startsWith("local-"))
+    .slice(0, 20)
     .map(async (attemptId) => {
       try {
         const response = await api.get(`/api/exam-attempts/${encodeURIComponent(attemptId)}/result`);
         const result = normalizeAttemptTimingFields(response.data);
-        const belongsToStudent = result.studentId == null || String(result.studentId) === String(studentId);
+        const belongsToStudent = result.studentId != null && String(result.studentId) === String(studentId);
         const hasScore = result.resultId != null || result.obtainedMarks != null;
         return belongsToStudent && hasScore ? { ...result, attemptId: result.attemptId ?? attemptId } : null;
       } catch {
@@ -1200,7 +1209,8 @@ export async function fetchStudentResults(studentId, profile = null) {
   // Fallback: results scored in the player at submit time, for attempts the backend did not return.
   const knownAttemptIds = new Set([...listedResults, ...extraResults].map((item) => String(item?.attemptId ?? item?.attempt_id ?? "")));
   const savedResults = getRememberedExamResults().filter((item) =>
-    item?.attemptId != null && !knownAttemptIds.has(String(item.attemptId)) && String(item.studentId ?? studentId) === String(studentId));
+    item?.attemptId != null && !knownAttemptIds.has(String(item.attemptId)) &&
+    item.studentId != null && String(item.studentId) === String(studentId));
 
   if (listError && extraResults.length === 0 && savedResults.length === 0) throw listError;
 
